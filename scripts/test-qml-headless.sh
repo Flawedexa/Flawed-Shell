@@ -35,6 +35,14 @@ find_qmlcachegen() {
     return 1
 }
 
+# qmllint only gained --import in Qt6; a Qt5 binary (e.g. /usr/bin/qmllint
+# from qt5-declarative) rejects the flag with "Unknown option 'import'". Accept
+# a candidate only when it advertises the flag, so a Qt5 binary on PATH is
+# skipped rather than failing every file.
+_qmllint_supports_import() {
+    "$1" --help 2>&1 | grep -q -- '--import'
+}
+
 find_qmllint() {
     local candidate
     for candidate in \
@@ -44,9 +52,16 @@ find_qmllint() {
         /usr/lib/qt6/qmllint \
         /usr/local/lib/qt6/bin/qmllint
     do
-        [ -x "$candidate" ] && { printf '%s\n' "$candidate"; return 0; }
+        [ -x "$candidate" ] && _qmllint_supports_import "$candidate" && {
+            printf '%s\n' "$candidate"
+            return 0
+        }
     done
-    command -v qmllint 2>/dev/null && return 0
+    candidate="$(command -v qmllint 2>/dev/null || true)"
+    [ -n "$candidate" ] && [ -x "$candidate" ] && _qmllint_supports_import "$candidate" && {
+        printf '%s\n' "$candidate"
+        return 0
+    }
     return 1
 }
 
@@ -89,6 +104,15 @@ if [ ! -f "$ROOT/config/MatugenTheme.qml" ]; then
     seeded_theme=true
 fi
 
+# Templates are not real modules: assets/matugen-theme.qml contains literal
+# {{placeholder}} tokens, and config/*.default.qml is a seed that install.sh
+# renames to MatugenTheme.qml. Linting them is guaranteed to fail, so keep them
+# out of both probe passes.
+probe_files() {
+    find "$ROOT" -name "*.qml" -not -path "*/.git/*" \
+        -not -path "$ROOT/assets/*" -not -name "*.default.qml"
+}
+
 had_failure=0
 count=0
 while IFS= read -r f; do
@@ -98,23 +122,37 @@ while IFS= read -r f; do
         printf 'FAIL: %s\n%s\n' "${f#"$ROOT"/}" "$err" >&2
         had_failure=1
     fi
-done < <(find "$ROOT" -name "*.qml" -not -path "*/.git/*")
+done < <(probe_files)
 
 # qmlcachegen --only-bytecode emits bytecode without erroring on a type left
 # unresolved by a missing import (RectangularShadow with no `import
 # QtQuick.Effects` still compiles). qmllint with the import category promoted to
 # an error catches exactly that, and is otherwise silent on the tree. Optional
 # like qmlcachegen: a missing qmllint downgrades to a note, not a failure.
-QMLLINT="$(find_qmllint || true)"
-if [ -z "$QMLLINT" ]; then
-    echo "note: qmllint not found; missing-import check skipped"
+#
+# Some Quickshell builds (e.g. noctalia-qs) statically link their QML plugins
+# into the `qs` binary and ship no .so beside each qmldir. qmlcachegen tolerates
+# the unresolved plugin types, but qmllint cannot load them and fails every file
+# importing a Quickshell service module. Skip the import check on such builds
+# instead of reporting environment-specific false failures.
+QMLLINT=""
+if [ -d "$QML_IMPORT_ROOT/Quickshell" ] \
+    && ! find "$QML_IMPORT_ROOT/Quickshell" -name '*.so' -print -quit | grep -q .; then
+    echo "note: Quickshell QML plugins are statically linked; missing-import check skipped"
 else
+    QMLLINT="$(find_qmllint || true)"
+    if [ -z "$QMLLINT" ]; then
+        echo "note: a Qt6 qmllint with --import support was not found; missing-import check skipped"
+    fi
+fi
+
+if [ -n "$QMLLINT" ]; then
     while IFS= read -r f; do
         if ! err="$("$QMLLINT" --import error -I "$ROOT" -I "$QML_IMPORT_ROOT" "$f" 2>&1)"; then
             printf 'FAIL: %s\n%s\n' "${f#"$ROOT"/}" "$err" >&2
             had_failure=1
         fi
-    done < <(find "$ROOT" -name "*.qml" -not -path "*/.git/*")
+    done < <(probe_files)
 fi
 
 if [ "$had_failure" -ne 0 ]; then

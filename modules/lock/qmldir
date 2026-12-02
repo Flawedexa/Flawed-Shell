@@ -1,0 +1,13 @@
+LockSurface      1.0 LockSurface.qml
+Lock             1.0 Lock.qml
+LockPam          1.0 LockPam.qml
+Content          1.0 Content.qml
+Center           1.0 Center.qml
+CenterClock      1.0 CenterClock.qml
+ProfilePic       1.0 ProfilePic.qml
+StateMessage     1.0 StateMessage.qml
+WeatherPanel     1.0 WeatherPanel.qml
+MediaPanel       1.0 MediaPanel.qml
+ResourcesPanel   1.0 ResourcesPanel.qml
+NotifDock        1.0 NotifDock.qml
+PasswordPanel    1.0 PasswordPanel.qml

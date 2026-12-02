@@ -28,6 +28,7 @@ singleton QuickActionsState 1.0 QuickActionsState.qml
 singleton Scroll        1.0 Scroll.qml
 singleton ShellSettings 1.0 ShellSettings.qml
 singleton ShellUpdate   1.0 ShellUpdate.qml
+singleton Weather       1.0 Weather.qml
 singleton SystemAlerts  1.0 SystemAlerts.qml
 singleton MatugenColors 1.0 MatugenColors.qml
 singleton MediaState   1.0 MediaState.qml

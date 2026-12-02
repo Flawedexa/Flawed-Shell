@@ -108,6 +108,12 @@ Singleton {
     property string barDisabledMonitors: ""        // comma-joined connector names whose bar is hidden
     property string overlayMonitor:      ""        // "" = follow focus; else a monitor connector name for notifs/OSD
 
+    property string weatherLocation:     ""        // "" = auto-detect; else city name or "lat,lon" for wttr.in
+    property bool   lockShowWeather:     true      // lock screen: weather panel
+    property bool   lockShowMedia:       true      // lock screen: media player panel
+    property bool   lockShowResources:   true      // lock screen: system resource panel
+    property bool   lockShowNotifications: true    // lock screen: notifications dock
+
     readonly property var _allBarWidgetKeys: ["workspaces", "shellUpdate", "tray", "updates", "network", "volume", "brightness", "battery", "media", "launcher", "notifications", "clock"]
 
     property string barWidgetOrderLeft:  "workspaces"
@@ -315,6 +321,11 @@ Singleton {
         { k: "barMatchMenuOpacity", t: "bool" },
         { k: "barDisabledMonitors", t: "re",   re: /^[A-Za-z0-9._,-]*$/ },
         { k: "overlayMonitor",      t: "re",   re: /^[A-Za-z0-9._-]*$/ },
+        { k: "weatherLocation",     t: "str" },
+        { k: "lockShowWeather",     t: "bool" },
+        { k: "lockShowMedia",       t: "bool" },
+        { k: "lockShowResources",   t: "bool" },
+        { k: "lockShowNotifications", t: "bool" },
         { k: "barWidgetOrderLeft",  t: "re",   re: /^[a-zA-Z]*(,[a-zA-Z]+)*$/ },
         { k: "barWidgetOrderRight", t: "re",   re: /^[a-zA-Z]*(,[a-zA-Z]+)*$/ },
 

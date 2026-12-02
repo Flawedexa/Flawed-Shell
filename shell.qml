@@ -10,6 +10,7 @@ import "modules/menu"
 import "modules/calendar"
 import "modules/traymenu"
 import "modules/quickactions"
+import "modules/lock"
 import "services"
 import "config"
 
@@ -34,6 +35,8 @@ ShellRoot {
         void NotifWatch.armed
         void Screenshot.armed
     }
+
+    Lock {}
 
     Timer {
         interval: 250

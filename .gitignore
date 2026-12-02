@@ -6,3 +6,7 @@ config/MatugenTheme.qml
 # Local-only config files
 avatar.conf
 scripts/sync-avatar.sh
+
+# Runtime state (machine/user specific; absent on first run → built-in defaults)
+settings.json
+last-theme.json

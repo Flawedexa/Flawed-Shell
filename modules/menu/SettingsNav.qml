@@ -195,7 +195,7 @@ Item {
                     anchors.left: _searchGlyph.right
                     anchors.leftMargin: 9
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Search settings…"
+                    text: "Search…"
                     color: Theme.withAlpha(Theme.subtext, 0.35)
                     font.family: Settings.font
                     font.pixelSize: Settings.fontSize

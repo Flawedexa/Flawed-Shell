@@ -57,8 +57,8 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 | brightness | scroll adjusts; arrow keys when focused |
 | tray | left-click focuses/activates; middle-click secondary activate; right-click opens the menu; resting the pointer reveals the app name |
 | history | click an entry to expand its full text; hover for per-item dismiss |
-| clipboard | Super+V opens the history popup; type to filter, Enter or click copies and closes |
-| settings | Ctrl+F searches sections; General → Backup exports or imports settings as JSON |
+| clipboard | Super+V opens the history popup; type to filter, Enter or click copies and closes, hover an entry to delete it |
+| settings | Ctrl+F searches sections; General → Backup exports or imports settings as JSON, and an import asks to confirm |
 | updates | shell updates install only after confirmation; background checks only update the badge |
 
 ## Resource use

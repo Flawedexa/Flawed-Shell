@@ -181,6 +181,29 @@ ShellRoot {
     }
 
     PopupLoader {
+        wantOpen: ClipboardState.open
+        surface: Component { ClipboardPopup { targetScreen: ClipboardState.triggerScreen ?? root.activeOverlayScreen } }
+    }
+
+    // IPC: `qs ipc -p ~/.config/Flawed-Shell call clipboard toggle`
+    IpcHandler {
+        target: "clipboard"
+
+        function toggle(): void {
+            if (ClipboardState.open) { ClipboardState.close(); return }
+            const screen = root.activeOverlayScreen
+            ClipboardState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function show(): void {
+            if (ClipboardState.open) return
+            const screen = root.activeOverlayScreen
+            ClipboardState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function hide(): void { ClipboardState.close() }
+        function isOpen(): bool { return ClipboardState.open }
+    }
+
+    PopupLoader {
         wantOpen: NotificationPopupState.open
         surface: Component { NotificationPopup { targetScreen: NotificationPopupState.triggerScreen ?? root.activeOverlayScreen } }
     }

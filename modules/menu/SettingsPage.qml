@@ -56,8 +56,15 @@ PageShell {
     // ── Backup / restore ───────────────────────────────────────────────────
     property string _transferStatus: ""
     property bool _transferOk: true
+    // Set when a file has been picked but not yet applied. Importing replaces
+    // the whole settings object, so it gets an explicit confirmation step.
+    property string _pendingImportPath: ""
+    readonly property string _pendingImportName:
+        _pendingImportPath.length === 0 ? "" : _pendingImportPath.split("/").pop()
+    readonly property bool _hasZenity: SystemTools.ready && SystemTools.hasZenity
 
     function _exportSettings(): void {
+        if (!_hasZenity) return
         const home = Quickshell.env("HOME") || ""
         _exportPick.exec([
             "zenity", "--file-selection", "--save", "--confirm-overwrite",
@@ -68,12 +75,21 @@ PageShell {
     }
 
     function _importSettings(): void {
+        if (!_hasZenity) return
         _importPick.exec([
             "zenity", "--file-selection",
             "--title=Import Flawed Shell settings",
             "--file-filter=JSON files | *.json"
         ])
     }
+
+    function _confirmImport(): void {
+        const path = _pendingImportPath
+        _pendingImportPath = ""
+        if (path.length > 0) ShellSettings.importFrom(path)
+    }
+
+    function _cancelImport(): void { _pendingImportPath = "" }
 
     Process {
         id: _exportPick
@@ -92,7 +108,7 @@ PageShell {
         stdout: SplitParser {
             onRead: line => {
                 const path = line.trim()
-                if (path.length > 0) ShellSettings.importFrom(path)
+                if (path.length > 0) root._pendingImportPath = path
             }
         }
     }
@@ -1687,31 +1703,81 @@ PageShell {
                     SettingsCard {
                         Item {
                             width: parent.width
-                            height: 52
+                            height: root._pendingImportPath.length > 0 ? 80 : 52
 
-                            Row {
+                            Column {
                                 anchors.left: parent.left
                                 anchors.leftMargin: 12
+                                anchors.right: parent.right
+                                anchors.rightMargin: 12
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 8
+                                spacing: 6
 
-                                SettingsActionButton {
-                                    width: contentWidth
-                                    height: 30
-                                    label: "Export"
-                                    glyph: "󰁁"
-                                    emphasis: true
-                                    onTriggered: root._exportSettings()
+                                Text {
+                                    width: parent.width
+                                    visible: root._pendingImportPath.length > 0
+                                    text: "Replace settings from " + root._pendingImportName + "?"
+                                    color: Theme.withAlpha(Theme.text, 0.86)
+                                    font.family: Settings.font
+                                    font.pixelSize: Settings.fontSize - 1
+                                    elide: Text.ElideMiddle
+                                    renderType: Text.NativeRendering
                                 }
-                                SettingsActionButton {
-                                    width: contentWidth
-                                    height: 30
-                                    label: "Import"
-                                    glyph: "󰁅"
-                                    onTriggered: root._importSettings()
+
+                                Row {
+                                    spacing: 8
+
+                                    SettingsActionButton {
+                                        visible: root._pendingImportPath.length === 0
+                                        width: contentWidth
+                                        height: 30
+                                        label: "Export"
+                                        glyph: "󰁁"
+                                        emphasis: true
+                                        enabled: root._hasZenity
+                                        onTriggered: root._exportSettings()
+                                    }
+                                    SettingsActionButton {
+                                        visible: root._pendingImportPath.length === 0
+                                        width: contentWidth
+                                        height: 30
+                                        label: "Import"
+                                        glyph: "󰁅"
+                                        enabled: root._hasZenity
+                                        onTriggered: root._importSettings()
+                                    }
+                                    SettingsActionButton {
+                                        visible: root._pendingImportPath.length > 0
+                                        width: contentWidth
+                                        height: 30
+                                        label: "Confirm"
+                                        glyph: "󰄬"
+                                        emphasis: true
+                                        onTriggered: root._confirmImport()
+                                    }
+                                    SettingsActionButton {
+                                        visible: root._pendingImportPath.length > 0
+                                        width: contentWidth
+                                        height: 30
+                                        label: "Cancel"
+                                        glyph: "󰅖"
+                                        onTriggered: root._cancelImport()
+                                    }
                                 }
                             }
                         }
+                    }
+
+                    Text {
+                        width: parent.width
+                        leftPadding: 6
+                        visible: SystemTools.ready && !SystemTools.hasZenity
+                        text: "Install zenity to export or import settings"
+                        color: Theme.withAlpha(Theme.subtext, 0.52)
+                        font.family: Settings.font
+                        font.pixelSize: Settings.fontSize - 2
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
                     }
 
                     Text {

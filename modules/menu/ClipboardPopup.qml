@@ -237,6 +237,7 @@ PanelWindow {
                                 anchors.right: _kind.left; anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.preview
+                                textFormat: Text.PlainText
                                 color: Theme.text
                                 font.family: Settings.font
                                 font.pixelSize: Settings.fontSize

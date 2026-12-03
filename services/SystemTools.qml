@@ -37,13 +37,17 @@ Singleton {
     readonly property bool hasAwww:          _tools.awww ?? false
     readonly property bool hasHyprpaper:     _tools.hyprpaper ?? false
     readonly property bool hasSwaybg:        _tools.swaybg ?? false
+    readonly property bool hasZenity:        _tools.zenity ?? false
+    readonly property bool hasCliphist:      _tools.cliphist ?? false
+    readonly property bool hasWlCopy:        _tools["wl-copy"] ?? false
 
     function refresh(): void {
         if (_checkProc.running) return
         ready = false
         _checkProc.exec(["bash", "-c",
             "for t in brightnessctl inotifywait nmcli cava hyprsunset hyprlock systemctl hyprctl pgrep pkill notify-send " +
-            "busctl checkupdates paru yay timeout apt dnf zypper xbps-install powerprofilesctl matugen wofi swww awww hyprpaper swaybg; do " +
+            "busctl checkupdates paru yay timeout apt dnf zypper xbps-install powerprofilesctl matugen wofi swww awww hyprpaper swaybg " +
+            "zenity cliphist wl-copy; do " +
             "  command -v \"$t\" >/dev/null 2>&1 && echo \"$t\"; " +
             "done"])
     }

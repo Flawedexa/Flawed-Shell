@@ -41,6 +41,8 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 | `powerprofilesctl` | power profiles |
 | `inotifywait` | screenshot feedback |
 | `checkupdates` / `apt` / `dnf` / `zypper` / `xbps-install` | package update badge |
+| `cliphist` + `wl-clipboard` | clipboard history popup (Super+V) |
+| `zenity` | settings export/import file picker |
 
 ## Controls
 
@@ -55,6 +57,8 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 | brightness | scroll adjusts; arrow keys when focused |
 | tray | left-click focuses/activates; middle-click secondary activate; right-click opens the menu; resting the pointer reveals the app name |
 | history | click an entry to expand its full text; hover for per-item dismiss |
+| clipboard | Super+V opens the history popup; type to filter, Enter or click copies and closes |
+| settings | Ctrl+F searches sections; General → Backup exports or imports settings as JSON |
 | updates | shell updates install only after confirmation; background checks only update the badge |
 
 ## Resource use
@@ -72,4 +76,4 @@ Optional warnings from `check.sh` are usually fine; a smoke-launch `FAIL` means 
 
 ## License
 
-MIT (c) Flawedexa
+MIT (c) s3rven, Flawedexa

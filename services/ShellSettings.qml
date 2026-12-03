@@ -472,4 +472,78 @@ Singleton {
         _lastSavedJson = j
         _file.setText(j + "\n")
     }
+
+    // ── Backup / restore ────────────────────────────────────────────────────
+    signal transferFinished(bool ok, string message)
+
+    property string _pendingExport: ""
+
+    function exportTo(path: string): void {
+        if (!path || path.length === 0) return
+        const out = { __version: _settingsVersion, __exported: new Date().toISOString() }
+        for (let i = 0; i < _schema.length; i++) out[_schema[i].k] = root[_schema[i].k]
+        _pendingExport = JSON.stringify(out, null, 2) + "\n"
+        _exportProc.exec(["bash", "-c", 'cat > "$1"', "bash", path])
+    }
+
+    function importFrom(path: string): void {
+        if (!path || path.length === 0) return
+        _importProc.exec(["cat", path])
+    }
+
+    function _applyImportText(t: string): var {
+        let j
+        try {
+            j = _migrate(JSON.parse(t || "{}"))
+        } catch (e) {
+            return { ok: false, message: "Invalid settings JSON" }
+        }
+        let n = 0
+        for (let i = 0; i < _schema.length; i++) {
+            const s = _schema[i]
+            if (j[s.k] !== undefined) {
+                _coerce(s, j[s.k])
+                n++
+            }
+        }
+        if (n === 0) return { ok: false, message: "No recognized settings in file" }
+        _save(true)
+        return { ok: true, message: "Imported " + n + " setting" + (n === 1 ? "" : "s") }
+    }
+
+    Process {
+        id: _exportProc
+        stdinEnabled: true
+        onStarted: {
+            if (root._pendingExport.length > 0) {
+                write(root._pendingExport)
+                root._pendingExport = ""
+            }
+        }
+        onExited: (code) => {
+            root.transferFinished(code === 0,
+                code === 0 ? "Exported settings" : "Could not write file")
+        }
+    }
+
+    Process {
+        id: _importProc
+        stdout: StdioCollector { id: _importOut }
+        onExited: (code) => {
+            if (code !== 0) {
+                root.transferFinished(false, "Could not read file")
+                return
+            }
+            const r = root._applyImportText(_importOut.text || "")
+            root.transferFinished(r.ok, r.message)
+        }
+    }
+
+    // Scriptable backup/restore; the Settings UI drives the same functions.
+    IpcHandler {
+        target: "settings"
+
+        function exportTo(path: string): void { root.exportTo(path) }
+        function importFrom(path: string): void { root.importFrom(path) }
+    }
 }

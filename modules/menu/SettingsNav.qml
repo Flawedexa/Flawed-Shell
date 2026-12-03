@@ -20,11 +20,61 @@ Item {
     readonly property int _navRowGap:  2    // within a group
     readonly property int _navHdrH:    22
     readonly property int _navStdHdrH: 12   // standalone leaf's divider slot
+    readonly property int _searchH:    32
+    readonly property int _searchGap:  8
+    readonly property int _treeTop:    _navTop + _searchH + _searchGap
+
+    property string query: ""
+
+    function _sectionMatches(leaf, q, groupLabel): bool {
+        const hay = ((leaf.label || "") + " " + (leaf.section || "") + " "
+            + (leaf.keywords || "") + " " + groupLabel).toLowerCase()
+        return hay.indexOf(q) >= 0
+    }
+
+    // Query-filtered copy of the tree. A matching group label keeps all of its
+    // leaves; otherwise only matching leaves survive and empty groups drop out.
+    readonly property var _tree: {
+        const q = query.trim().toLowerCase()
+        if (q.length === 0) return MenuState.settingsTree
+        const out = []
+        const src = MenuState.settingsTree
+        for (let i = 0; i < src.length; i++) {
+            const it = src[i]
+            if (it.children) {
+                const groupHit = (it.label || "").toLowerCase().indexOf(q) >= 0
+                const kids = []
+                for (let j = 0; j < it.children.length; j++) {
+                    const c = it.children[j]
+                    if (groupHit || _sectionMatches(c, q, it.label)) kids.push(c)
+                }
+                if (kids.length > 0)
+                    out.push({ glyph: it.glyph, label: it.label, children: kids })
+            } else if (_sectionMatches(it, q, "")) {
+                out.push(it)
+            }
+        }
+        return out
+    }
+
+    readonly property var _flatTree: {
+        const out = []
+        const t = _tree
+        for (let i = 0; i < t.length; i++) {
+            const it = t[i]
+            if (it.children) {
+                for (let j = 0; j < it.children.length; j++) out.push(it.children[j].section)
+            } else {
+                out.push(it.section)
+            }
+        }
+        return out
+    }
 
     // synchronous tree walk avoids mapToItem race on first frame
     function _sectionRowY(section: string): real {
-        const tree = MenuState.settingsTree
-        let y = _navTop
+        const tree = _tree
+        let y = _treeTop
         for (let i = 0; i < tree.length; i++) {
             const it = tree[i]
             if (i > 0) y += _navGapY
@@ -37,7 +87,46 @@ Item {
             }
             y += hdr + leaves.length * (_navRowH + _navRowGap)
         }
-        return _navTop
+        return -1
+    }
+
+    // keep the detail pane useful while typing: preview the first match unless
+    // the current section is still in the result set (debounced so each
+    // keystroke doesn't start its own detail-swap animation)
+    Timer {
+        id: _previewTimer
+        interval: 120
+        onTriggered: {
+            const flat = root._flatTree
+            if (flat.length > 0 && flat.indexOf(MenuState.settingsSection) < 0)
+                MenuState.setSettingsSection(flat[0])
+        }
+    }
+    onQueryChanged: {
+        _navScroll.contentY = 0
+        _previewTimer.stop()
+        if (query.trim().length > 0) _previewTimer.restart()
+    }
+
+    function _stepMatch(delta: int): void {
+        const flat = root._flatTree
+        if (flat.length === 0) return
+        let i = flat.indexOf(MenuState.settingsSection)
+        i = i < 0 ? (delta > 0 ? 0 : flat.length - 1)
+                  : Math.max(0, Math.min(flat.length - 1, i + delta))
+        MenuState.setSettingsSection(flat[i])
+    }
+
+    function _focusSearch(): void {
+        _search.forceActiveFocus()
+        _search.selectAll()
+    }
+
+    Shortcut {
+        sequences: ["Ctrl+F"]
+        context: Qt.ApplicationShortcut
+        enabled: root.active
+        onActivated: root._focusSearch()
     }
 
     Shortcut {
@@ -67,7 +156,110 @@ Item {
         Item {
             id: _content
             width: root.width
-            height: _navCol.implicitHeight + root._navTop + 10
+            height: root._treeTop + _navCol.implicitHeight + 10
+
+            // ── Search ──────────────────────────────────────────────────
+            Item {
+                id: _searchWrap
+                x: 9
+                y: root._navTop
+                width: _content.width - 18
+                height: root._searchH
+                clip: true
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 8
+                    antialiasing: true
+                    color: Theme.withAlpha(Theme.subtext, 0.08)
+                    border.width: 1
+                    border.color: _search.activeFocus
+                        ? Theme.withAlpha(Theme.accent, 0.45)
+                        : "transparent"
+                    Behavior on border.color { ColorAnimation { duration: Motion.fast } }
+                }
+
+                Text {
+                    id: _searchGlyph
+                    anchors.left: parent.left
+                    anchors.leftMargin: 9
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "󰍉"
+                    color: Theme.withAlpha(Theme.subtext, _search.activeFocus ? 0.75 : 0.45)
+                    font.family: Settings.font
+                    font.pixelSize: Settings.fontSize
+                    renderType: Text.NativeRendering
+                }
+
+                Text {
+                    anchors.left: _searchGlyph.right
+                    anchors.leftMargin: 9
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Search settings…"
+                    color: Theme.withAlpha(Theme.subtext, 0.35)
+                    font.family: Settings.font
+                    font.pixelSize: Settings.fontSize
+                    renderType: Text.NativeRendering
+                    width: parent.width - 40
+                    elide: Text.ElideRight
+                    visible: _search.text.length === 0 && !_search.activeFocus
+                }
+
+                TextInput {
+                    id: _search
+                    anchors.left: _searchGlyph.right
+                    anchors.leftMargin: 9
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: parent.height
+                    text: ""
+                    color: Theme.text
+                    selectionColor: Theme.withAlpha(Theme.accent, 0.35)
+                    selectedTextColor: Theme.text
+                    font.family: Settings.font
+                    font.pixelSize: Settings.fontSize
+                    verticalAlignment: TextInput.AlignVCenter
+                    activeFocusOnTab: true
+
+                    onTextChanged: root.query = text
+                    Keys.onEscapePressed: event => {
+                        event.accepted = true
+                        if (text.length > 0) {
+                            text = ""
+                            root.query = ""
+                        } else {
+                            _search.focus = false
+                            MenuState.close()
+                        }
+                    }
+                    Keys.onUpPressed: event => { event.accepted = true; root._stepMatch(-1) }
+                    Keys.onDownPressed: event => { event.accepted = true; root._stepMatch(1) }
+                    Keys.onReturnPressed: {
+                        event.accepted = true
+                        if (root._flatTree.length > 0)
+                            MenuState.setSettingsSection(root._flatTree[0])
+                    }
+                    Keys.onEnterPressed: {
+                        event.accepted = true
+                        if (root._flatTree.length > 0)
+                            MenuState.setSettingsSection(root._flatTree[0])
+                    }
+                }
+            }
+
+            // ── No results ──────────────────────────────────────────────
+            Text {
+                anchors.top: _searchWrap.bottom
+                anchors.topMargin: 18
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: root.query.trim().length > 0 && root._tree.length === 0
+                text: "No matching settings"
+                color: Theme.withAlpha(Theme.subtext, 0.55)
+                font.family: Settings.font
+                font.pixelSize: Settings.fontSize
+                renderType: Text.NativeRendering
+            }
 
             // ── Sliding selection ───────────────────────────────────────
             // _selReady defers the Behavior one frame so it's correct on open
@@ -78,8 +270,10 @@ Item {
                 id: _selHighlight
                 x: 6
                 width: _content.width - 12
-                y: root._sectionRowY(MenuState.settingsSection)
+                readonly property real _rowY: root._sectionRowY(MenuState.settingsSection)
+                y: _rowY >= 0 ? _rowY : root._treeTop
                 height: root._navRowH
+                visible: _rowY >= 0
 
                 Behavior on y {
                     enabled: _content._selReady && !ShellSettings.reduceMotion
@@ -119,11 +313,11 @@ Item {
                 anchors.leftMargin: 9
                 anchors.rightMargin: 9
                 anchors.top: parent.top
-                anchors.topMargin: root._navTop
+                anchors.topMargin: root._treeTop
                 spacing: root._navGapY
 
                 Repeater {
-                    model: MenuState.settingsTree
+                    model: root._tree
 
                     delegate: Column {
                         id: _grp

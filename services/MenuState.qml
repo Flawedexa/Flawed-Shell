@@ -16,29 +16,29 @@ Singleton {
 
     readonly property var settingsTree: [
         { glyph: "󰉦", label: "Appearance", children: [
-            { glyph: "󰉦", label: "Theme",       section: "theme"      },
-            { glyph: "󱖲", label: "Motion",      section: "motion"     },
-            { glyph: "󰖙", label: "Night Light", section: "nightlight" }
+            { glyph: "󰉦", label: "Theme",       section: "theme",      keywords: "accent colour color wallpaper matugen base tone neutral source" },
+            { glyph: "󱖲", label: "Motion",      section: "motion",     keywords: "animation animations reduce motion speed transitions" },
+            { glyph: "󰖙", label: "Night Light", section: "nightlight", keywords: "night light temperature kelvin hyprsunset blue warm auto" }
         ]},
         { glyph: "󰕮", label: "Bar", children: [
-            { glyph: "󰍹", label: "Surface",    section: "surface"    },
-            { glyph: "󰻂", label: "Separators", section: "separators" },
-            { glyph: "󰍴", label: "Underline",  section: "underline"  }
+            { glyph: "󰍹", label: "Surface",    section: "surface",    keywords: "bar height width opacity radius corner floating shadow blur panel position" },
+            { glyph: "󰻂", label: "Separators", section: "separators", keywords: "bar spacing dots dot style compact dividers gaps" },
+            { glyph: "󰍴", label: "Underline",  section: "underline",  keywords: "glow border line strength highlight screenshot notifications battery network temperature" }
         ]},
         { glyph: "󰀻", label: "Widgets", children: [
-            { glyph: "󰅐", label: "Clock",      section: "clock"      },
-            { glyph: "󰕰", label: "Workspaces", section: "workspaces" },
-            { glyph: "󰝚", label: "Media",      section: "media"      },
-            { glyph: "󰈈", label: "Indicators", section: "indicators" }
+            { glyph: "󰅐", label: "Clock",      section: "clock",      keywords: "clock date seconds 12 hour time" },
+            { glyph: "󰕰", label: "Workspaces", section: "workspaces", keywords: "workspace workspaces numbers roman icons scroll pulse marker opacity" },
+            { glyph: "󰝚", label: "Media",      section: "media",      keywords: "media player visualizer progress widget format cava" },
+            { glyph: "󰈈", label: "Indicators", section: "indicators", keywords: "indicators battery network volume brightness tray updates status" }
         ]},
         { glyph: "󰂚", label: "Notifications", children: [
-            { glyph: "󰂚", label: "Popups",   section: "popups"   },
-            { glyph: "󱀅", label: "OSD",      section: "osd"      },
-            { glyph: "󰀦", label: "Warnings", section: "warnings" }
+            { glyph: "󰂚", label: "Popups",   section: "popups",   keywords: "notifications popup popups position timeout fullscreen visible" },
+            { glyph: "󱀅", label: "OSD",      section: "osd",      keywords: "osd overlay volume brightness timeout tint charged bar integrated" },
+            { glyph: "󰀦", label: "Warnings", section: "warnings", keywords: "battery temperature alerts warnings thresholds low critical" }
         ]},
         { glyph: "󰒓", label: "System", children: [
-            { glyph: "󰢻", label: "General", section: "system"  },
-            { glyph: "󰚰", label: "Updates", section: "updates" }
+            { glyph: "󰢻", label: "General", section: "system",  keywords: "scale font family username user monitors bar export import backup reset" },
+            { glyph: "󰚰", label: "Updates", section: "updates", keywords: "updates update package shell version check" }
         ]}
     ]
 

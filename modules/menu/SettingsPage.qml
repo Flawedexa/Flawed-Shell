@@ -53,6 +53,65 @@ PageShell {
     // lags behind MenuState.settingsSection during the swap; detail pane renders whichever section this points at
     property string _shownSection: MenuState.settingsSection
 
+    // ── Backup / restore ───────────────────────────────────────────────────
+    property string _transferStatus: ""
+    property bool _transferOk: true
+
+    function _exportSettings(): void {
+        const home = Quickshell.env("HOME") || ""
+        _exportPick.exec([
+            "zenity", "--file-selection", "--save", "--confirm-overwrite",
+            "--title=Export Flawed Shell settings",
+            "--filename=" + home + "/Flawed-Shell-settings-" + new Date().toISOString().slice(0, 10) + ".json",
+            "--file-filter=JSON files | *.json"
+        ])
+    }
+
+    function _importSettings(): void {
+        _importPick.exec([
+            "zenity", "--file-selection",
+            "--title=Import Flawed Shell settings",
+            "--file-filter=JSON files | *.json"
+        ])
+    }
+
+    Process {
+        id: _exportPick
+        // SplitParser rather than a collector: each run starts a fresh line
+        // buffer, so a second export can't inherit the first file's path.
+        stdout: SplitParser {
+            onRead: line => {
+                const path = line.trim()
+                if (path.length > 0) ShellSettings.exportTo(path)
+            }
+        }
+    }
+
+    Process {
+        id: _importPick
+        stdout: SplitParser {
+            onRead: line => {
+                const path = line.trim()
+                if (path.length > 0) ShellSettings.importFrom(path)
+            }
+        }
+    }
+
+    Timer {
+        id: _transferClear
+        interval: 4000
+        onTriggered: root._transferStatus = ""
+    }
+
+    Connections {
+        target: ShellSettings
+        function onTransferFinished(ok, message) {
+            root._transferOk = ok
+            root._transferStatus = message
+            _transferClear.restart()
+        }
+    }
+
     // section id → { glyph, label, group }, for the detail-pane page header.
     readonly property var _sectionMeta: {
         const m = ({})
@@ -1617,6 +1676,56 @@ PageShell {
                                 }
                             }
                         }
+                    }
+                }
+
+                SectionLabel { label: "BACKUP" }
+                Column {
+                    width: parent.width
+                    spacing: 6
+
+                    SettingsCard {
+                        Item {
+                            width: parent.width
+                            height: 52
+
+                            Row {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 8
+
+                                SettingsActionButton {
+                                    width: contentWidth
+                                    height: 30
+                                    label: "Export"
+                                    glyph: "󰁁"
+                                    emphasis: true
+                                    onTriggered: root._exportSettings()
+                                }
+                                SettingsActionButton {
+                                    width: contentWidth
+                                    height: 30
+                                    label: "Import"
+                                    glyph: "󰁅"
+                                    onTriggered: root._importSettings()
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        leftPadding: 6
+                        visible: root._transferStatus.length > 0
+                        text: root._transferStatus
+                        color: root._transferOk
+                            ? Theme.withAlpha(Theme.accent, 0.9)
+                            : Theme.withAlpha(Theme.error, 0.9)
+                        font.family: Settings.font
+                        font.pixelSize: Settings.fontSize - 2
+                        elide: Text.ElideRight
+                        renderType: Text.NativeRendering
                     }
                 }
 

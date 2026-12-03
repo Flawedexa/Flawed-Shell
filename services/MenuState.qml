@@ -65,6 +65,9 @@ Singleton {
     // Lets pages ask the menu to switch tabs (0 Home, 1 Settings, 2 Recent)
     // without holding a reference to the panel.
     signal tabRequested(int index)
+    // Held when the request arrives before MenuWindow exists (menu was closed),
+    // then consumed on construction.
+    property int pendingTab: -1
 
     function toggleAt(x: real, screen): void {
         anchorX = x
@@ -73,5 +76,9 @@ Singleton {
         if (!open) triggerScreen = null
     }
     function close():               void { triggerScreen = null; if (open) open = false }
-    function showTab(index: int):   void { if (!open) open = true; tabRequested(index) }
+    function showTab(index: int):   void {
+        pendingTab = index
+        if (!open) open = true
+        tabRequested(index)
+    }
 }

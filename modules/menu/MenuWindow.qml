@@ -23,6 +23,24 @@ PanelWindow {
         }
     }
 
+    // Pages can request a tab without holding a panel reference. If the request
+    // arrived while the menu was closed, pendingTab carries it into construction.
+    Connections {
+        target: MenuState
+        function onTabRequested(index) {
+            panel.switchTab(index)
+            MenuState.pendingTab = -1
+        }
+    }
+
+    Component.onCompleted: {
+        const t = MenuState.pendingTab
+        if (t >= 0) {
+            MenuState.pendingTab = -1
+            Qt.callLater(() => panel.switchTab(t))
+        }
+    }
+
     screen:        targetScreen
     color:         "transparent"
     exclusiveZone: -1

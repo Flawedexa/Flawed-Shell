@@ -34,12 +34,11 @@ Rectangle {
 
     focus: true
     onActiveFocusChanged: {
-        if (!activeFocus && !pam.unlocking)
+        if (!activeFocus)
             forceActiveFocus()
     }
 
     Keys.onPressed: event => {
-        if (pam.unlocking) return
         pam.handleKey(event)
         event.accepted = true
     }

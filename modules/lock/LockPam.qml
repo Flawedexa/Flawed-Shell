@@ -28,8 +28,6 @@ Scope {
     property string message: ""
     property string lockMessage: ""
 
-    readonly property bool unlocking: false
-
     signal unlock   // surfaces play their exit animation, then call lock.unlock()
     signal flashMsg
 

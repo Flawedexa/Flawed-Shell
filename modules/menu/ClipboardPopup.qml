@@ -22,6 +22,19 @@ PanelWindow {
     readonly property int _rowH: 42
     property string _error: ""
 
+    // Decoded image thumbnails, keyed by cliphist id. Files are cached on disk
+    // so reopening the popup only regenerates entries that aren't loaded yet.
+    property var _thumbs: ({})
+    property var _thumbQueue: []
+    property bool _thumbBusy: false
+    readonly property string _thumbDir: {
+        const base = Quickshell.env("XDG_CACHE_HOME")
+            || ((Quickshell.env("HOME") || "") + "/.cache")
+        return base + "/flawed-shell/clipthumbs"
+    }
+    readonly property bool _missingCliphist: SystemTools.ready && !SystemTools.hasCliphist
+    readonly property bool _missingWlCopy:   SystemTools.ready && !SystemTools.hasWlCopy
+
     Connections {
         target: win._monitor
         function onActiveWorkspaceChanged() { if (ClipboardState.open) ClipboardState.close() }
@@ -198,6 +211,14 @@ PanelWindow {
                         _searchField.forceActiveFocus()
                         _searchField.selectAll()
                     }
+                    Keys.onDeletePressed: {
+                        const list = _grid._filtered
+                        const idx = _listView.currentIndex
+                        if (idx >= 0 && idx < list.length) {
+                            win._delete(list[idx])
+                            event.accepted = true
+                        }
+                    }
 
                     delegate: Item {
                         required property int index
@@ -219,22 +240,45 @@ PanelWindow {
 
                             TapHandler { onTapped: win._copy(modelData) }
 
-                            Text {
-                                id: _glyph
-                                anchors.left: parent.left; anchors.leftMargin: 10
+                            Item {
+                                id: _icon
+                                anchors.left: parent.left; anchors.leftMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 20
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData.isImage ? "󰋩" : "󰅍"
-                                color: Theme.withAlpha(Theme.subtext, 0.6)
-                                font.family: Settings.font
-                                font.pixelSize: Settings.fontSize + 2
-                                renderType: Text.NativeRendering
+                                width: 24; height: 24
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: modelData.isImage
+                                    radius: 4
+                                    color: Theme.withAlpha(Theme.subtext, 0.08)
+                                    clip: true
+
+                                    Image {
+                                        anchors.fill: parent
+                                        source: modelData.isImage
+                                            ? (win._thumbs[modelData.id] ?? "")
+                                            : ""
+                                        sourceSize.width: 48
+                                        sourceSize.height: 48
+                                        asynchronous: true
+                                        fillMode: Image.PreserveAspectCrop
+                                    }
+                                }
+
+                                Text {
+                                    visible: !modelData.isImage
+                                    anchors.centerIn: parent
+                                    text: "󰅍"
+                                    color: Theme.withAlpha(Theme.subtext, 0.6)
+                                    font.family: Settings.font
+                                    font.pixelSize: Settings.fontSize + 2
+                                    renderType: Text.NativeRendering
+                                }
                             }
 
                             Text {
-                                anchors.left: _glyph.right; anchors.leftMargin: 8
-                                anchors.right: _kind.left; anchors.rightMargin: 8
+                                anchors.left: _icon.right; anchors.leftMargin: 8
+                                anchors.right: _actions.left; anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.preview
                                 textFormat: Text.PlainText
@@ -246,23 +290,60 @@ PanelWindow {
                                 renderType: Text.NativeRendering
                             }
 
-                            Text {
-                                id: _kind
-                                anchors.right: parent.right; anchors.rightMargin: 10
+                            Row {
+                                id: _actions
+                                anchors.right: parent.right; anchors.rightMargin: 8
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: modelData.isImage
-                                text: "image"
-                                color: Theme.withAlpha(Theme.accent, 0.75)
-                                font.family: Settings.font
-                                font.pixelSize: Settings.fontSize - 3
-                                font.weight: Font.DemiBold
-                                renderType: Text.NativeRendering
+                                spacing: 8
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: modelData.isImage
+                                    text: "image"
+                                    color: Theme.withAlpha(Theme.accent, 0.75)
+                                    font.family: Settings.font
+                                    font.pixelSize: Settings.fontSize - 3
+                                    font.weight: Font.DemiBold
+                                    renderType: Text.NativeRendering
+                                }
+
+                                Item {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 20; height: 20
+                                    visible: _hov.hovered || ListView.isCurrentItem
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 5
+                                        color: _delHover.hovered
+                                            ? Theme.withAlpha(Theme.error, 0.18)
+                                            : "transparent"
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰆴"
+                                            color: _delHover.hovered
+                                                ? Theme.error
+                                                : Theme.withAlpha(Theme.subtext, 0.55)
+                                            font.family: Settings.font
+                                            font.pixelSize: Settings.fontSize - 3
+                                            renderType: Text.NativeRendering
+                                        }
+                                    }
+
+                                    HoverHandler { id: _delHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: win._delete(modelData) }
+                                }
                             }
                         }
 
                         Keys.onReturnPressed: {
                             win._copy(modelData)
                             event.accepted = true
+                        }
+
+                        Component.onCompleted: {
+                            if (modelData.isImage) win._requestThumb(modelData.id)
                         }
                     }
 
@@ -309,10 +390,32 @@ PanelWindow {
                 _grid.setAll(win._parse(_listOut.text || ""))
             } else {
                 _grid.setAll([])
-                win._error = "cliphist is not available"
+                win._error = "Could not read clipboard history"
             }
         }
     }
+
+    Process {
+        id: _deleteProc
+        onExited: (code) => { if (code === 0) win._reload() }
+    }
+
+    Process {
+        id: _thumbProc
+        property string _id: ""
+        onExited: (code) => {
+            const id = _thumbProc._id
+            win._thumbBusy = false
+            if (code === 0 && id.length > 0) {
+                const m = Object.assign({}, win._thumbs)
+                m[id] = "file://" + win._thumbDir + "/" + id + ".png"
+                win._thumbs = m
+            }
+            win._pumpThumbs()
+        }
+    }
+
+    Process { id: _pruneProc }
 
     Timer {
         id: _focusTimer
@@ -328,13 +431,57 @@ PanelWindow {
         _error = ""
         _grid.filter("")
         _focusTimer.restart()
+        if (_missingCliphist) {
+            _grid.setAll([])
+            _error = "Install cliphist to use clipboard history"
+            return
+        }
+        if (_missingWlCopy) {
+            _grid.setAll([])
+            _error = "Install wl-clipboard to copy from history"
+            return
+        }
+        _reload()
+    }
+
+    function _reload(): void {
         _listProc.exec(["cliphist", "list"])
+    }
+
+    function _delete(entry): void {
+        if (!entry) return
+        _deleteProc.exec(["bash", "-c",
+            'printf "%s\\n" "$1" | cliphist delete', "bash", String(entry.id)])
+    }
+
+    function _requestThumb(id): void {
+        if (!id || _thumbs[id] !== undefined) return
+        if (_thumbQueue.indexOf(id) >= 0) return
+        _thumbQueue.push(id)
+        _pumpThumbs()
+    }
+
+    function _pumpThumbs(): void {
+        if (_thumbBusy || _thumbQueue.length === 0) return
+        const id = _thumbQueue.shift()
+        if (_thumbs[id] !== undefined) { _pumpThumbs(); return }
+        _thumbBusy = true
+        _thumbProc._id = id
+        _thumbProc.exec(["bash", "-c",
+            'mkdir -p "$1" && cliphist decode "$2" > "$1/$2.png"',
+            "bash", _thumbDir, id])
     }
 
     onVisibleChanged: {
         if (visible && ClipboardState.open) _activate()
     }
-    Component.onCompleted: if (ClipboardState.open) _activate()
+    Component.onCompleted: {
+        if (ClipboardState.open) _activate()
+        // Thumbnails duplicate image entries; drop ones no longer in recent use.
+        _pruneProc.exec(["bash", "-c",
+            'find "$1" -type f -mtime +14 -delete 2>/dev/null || true',
+            "bash", _thumbDir])
+    }
 
     function _mimeFor(ext): string {
         switch (ext) {
@@ -377,6 +524,11 @@ PanelWindow {
 
     function _copy(entry): void {
         if (!entry) return
+        if (_missingWlCopy) {
+            _grid.setAll([])
+            _error = "Install wl-clipboard to copy from history"
+            return
+        }
         const script = entry.mime.length > 0
             ? 'cliphist decode "$1" | wl-copy --type "$2"'
             : 'cliphist decode "$1" | wl-copy'

@@ -9,9 +9,9 @@ import "../../config"
 import "../../services"
 import "../common"
 
-// Clipboard history popup backed by cliphist. Lists text and image entries,
-// filters as you type, and copies the chosen entry back through wl-copy.
-// Super+V toggles it (see the Hyprland keybind + the clipboard IPC handler).
+// Clipboard history popup backed by cliphist. Lists pinned entries first, then
+// history, filters as you type, and copies the chosen entry back through
+// wl-copy. Super+V toggles it (see the Hyprland keybind + clipboard IPC).
 PanelWindow {
     id: win
 
@@ -21,6 +21,13 @@ PanelWindow {
     readonly property int _pad: 12
     readonly property int _rowH: 42
     property string _error: ""
+
+    // Transient footer message (pin result, missing tool, …).
+    property string _status: ""
+    property bool _statusOk: true
+
+    // "Clear history" arms on first click, wipes on the second. Pins survive.
+    property bool _clearArmed: false
 
     // Decoded image thumbnails, keyed by cliphist id. Files are cached on disk
     // so reopening the popup only regenerates entries that aren't loaded yet.
@@ -38,6 +45,12 @@ PanelWindow {
     Connections {
         target: win._monitor
         function onActiveWorkspaceChanged() { if (ClipboardState.open) ClipboardState.close() }
+    }
+
+    Connections {
+        target: ClipboardPins
+        function onChanged() { _grid.rebuild(_searchField.text) }
+        function onPinFinished(ok, message) { win._showStatus(message, ok) }
     }
 
     screen:        targetScreen
@@ -90,6 +103,7 @@ PanelWindow {
         width: 380
         height: win._pad * 2 + _searchField.height + 8
             + Math.min(Math.max(_grid._filtered.length, 1), 8) * win._rowH
+            + 8 + 20
 
         Column {
             x: win._pad; y: win._pad
@@ -111,13 +125,16 @@ PanelWindow {
                 rightPadding: 8
                 activeFocusOnTab: true
 
-                onTextChanged: _grid.filter(text)
+                onTextChanged: {
+                    _listView.currentIndex = -1
+                    _grid.rebuild(text)
+                }
 
                 Keys.onEscapePressed: {
                     event.accepted = true
                     if (_searchField.text.length > 0) {
                         _searchField.text = ""
-                        _grid.filter("")
+                        _grid.rebuild("")
                     } else {
                         ClipboardState.close()
                     }
@@ -134,8 +151,10 @@ PanelWindow {
                 }
                 Keys.onDownPressed: {
                     event.accepted = true
-                    _listView.currentIndex = 0
-                    _listView.forceActiveFocus()
+                    if (_grid._filtered.length > 0) {
+                        _listView.currentIndex = 0
+                        _listView.forceActiveFocus()
+                    }
                 }
 
                 Rectangle {
@@ -219,6 +238,14 @@ PanelWindow {
                             event.accepted = true
                         }
                     }
+                    Keys.onSpacePressed: {
+                        const list = _grid._filtered
+                        const idx = _listView.currentIndex
+                        if (idx >= 0 && idx < list.length) {
+                            win._togglePin(list[idx])
+                            event.accepted = true
+                        }
+                    }
 
                     delegate: Item {
                         required property int index
@@ -256,7 +283,9 @@ PanelWindow {
                                     Image {
                                         anchors.fill: parent
                                         source: modelData.isImage
-                                            ? (win._thumbs[modelData.id] ?? "")
+                                            ? (modelData.pinned
+                                                ? ClipboardPins.fileUrl(modelData)
+                                                : (win._thumbs[modelData.id] ?? ""))
                                             : ""
                                         sourceSize.width: 48
                                         sourceSize.height: 48
@@ -308,9 +337,41 @@ PanelWindow {
                                 }
 
                                 Item {
+                                    id: _pinBtn
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20; height: 20
-                                    visible: _hov.hovered || ListView.isCurrentItem
+                                    visible: modelData.pinned || _hov.hovered || ListView.isCurrentItem
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 5
+                                        color: _pinHover.hovered
+                                            ? Theme.withAlpha(Theme.accent, 0.18)
+                                            : "transparent"
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.pinned ? "󰐃" : "󰐄"
+                                            color: modelData.pinned
+                                                ? Theme.accent
+                                                : _pinHover.hovered
+                                                    ? Theme.text
+                                                    : Theme.withAlpha(Theme.subtext, 0.55)
+                                            font.family: Settings.font
+                                            font.pixelSize: Settings.fontSize - 2
+                                            renderType: Text.NativeRendering
+                                        }
+                                    }
+
+                                    HoverHandler { id: _pinHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: win._togglePin(modelData) }
+                                }
+
+                                Item {
+                                    id: _deleteBtn
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 20; height: 20
+                                    visible: !modelData.pinned && (_hov.hovered || ListView.isCurrentItem)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -343,26 +404,56 @@ PanelWindow {
                         }
 
                         Component.onCompleted: {
-                            if (modelData.isImage) win._requestThumb(modelData.id)
+                            if (modelData.isImage && !modelData.pinned)
+                                win._requestThumb(modelData.id)
                         }
                     }
 
                     Item {
                         id: _grid
-                        property var _all: []
+                        property var _history: []
                         property var _filtered: []
                         property int count: _filtered.length
 
-                        function filter(text: string): void {
-                            const q = text.trim().toLowerCase()
-                            _filtered = q.length === 0
-                                ? _all.slice()
-                                : _all.filter(e => (e.preview || "").toLowerCase().includes(q))
+                        function rebuild(text: string): void {
+                            const q = (text || "").trim().toLowerCase()
+                            const pinnedSources = ({})
+                            const out = []
+                            const pins = ClipboardPins.pins
+
+                            for (let i = 0; i < pins.length; i++) {
+                                const p = pins[i]
+                                pinnedSources[String(p.sourceId)] = true
+                                if (q.length === 0 || (p.preview || "").toLowerCase().includes(q)) {
+                                    out.push({
+                                        key: "p:" + p.id,
+                                        pinId: String(p.id),
+                                        id: String(p.id),
+                                        file: p.file,
+                                        preview: p.preview,
+                                        mime: p.mime,
+                                        isImage: p.isImage,
+                                        pinned: true
+                                    })
+                                }
+                            }
+
+                            for (let i = 0; i < _history.length; i++) {
+                                const h = _history[i]
+                                if (pinnedSources[String(h.id)]) continue
+                                if (q.length === 0 || (h.preview || "").toLowerCase().includes(q))
+                                    out.push(h)
+                            }
+
+                            _filtered = out
+                            if (typeof _listView !== "undefined" && _listView !== null
+                                    && _listView.currentIndex >= out.length)
+                                _listView.currentIndex = -1
                         }
 
-                        function setAll(list: var): void {
-                            _all = list
-                            filter(_searchField.text)
+                        function setHistory(list: var): void {
+                            _history = list
+                            rebuild(_searchField.text)
                         }
                     }
                 }
@@ -372,11 +463,58 @@ PanelWindow {
                     visible: _grid._filtered.length === 0
                     text: _error.length > 0
                         ? _error
-                        : _grid._all.length === 0 ? "Clipboard history is empty" : "No matches"
+                        : (_grid._history.length === 0 && ClipboardPins.pins.length === 0)
+                            ? "Clipboard history is empty"
+                            : "No matches"
                     color: Theme.withAlpha(Theme.subtext, 0.5)
                     font.family: Settings.font
                     font.pixelSize: Settings.fontSize
                     renderType: Text.NativeRendering
+                }
+            }
+
+            Row {
+                id: _footer
+                width: parent.width
+                height: 20
+
+                Text {
+                    width: parent.width - _clearBtn.width - 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: win._status.length > 0
+                        ? win._status
+                        : "Space pins · Delete removes"
+                    color: win._status.length > 0
+                        ? Theme.withAlpha(win._statusOk ? Theme.accent : Theme.error, 0.85)
+                        : Theme.withAlpha(Theme.subtext, 0.45)
+                    font.family: Settings.font
+                    font.pixelSize: Settings.fontSize - 3
+                    elide: Text.ElideRight
+                    renderType: Text.NativeRendering
+                }
+
+                Item {
+                    id: _clearBtn
+                    width: _clearText.implicitWidth + 10
+                    height: parent.height
+
+                    Text {
+                        id: _clearText
+                        anchors.centerIn: parent
+                        text: win._clearArmed ? "Confirm clear?" : "Clear history"
+                        color: win._clearArmed
+                            ? Theme.error
+                            : _clearHover.hovered
+                                ? Theme.text
+                                : Theme.withAlpha(Theme.subtext, 0.65)
+                        font.family: Settings.font
+                        font.pixelSize: Settings.fontSize - 3
+                        font.weight: win._clearArmed ? Font.DemiBold : Font.Normal
+                        renderType: Text.NativeRendering
+                    }
+
+                    HoverHandler { id: _clearHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: win._requestClear() }
                 }
             }
         }
@@ -387,10 +525,11 @@ PanelWindow {
         stdout: StdioCollector { id: _listOut }
         onExited: (code) => {
             if (code === 0) {
-                _grid.setAll(win._parse(_listOut.text || ""))
+                _grid.setHistory(win._parse(_listOut.text || ""))
             } else {
-                _grid.setAll([])
+                _grid.setHistory([])
                 win._error = "Could not read clipboard history"
+                win._showStatus(win._error, false)
             }
         }
     }
@@ -398,6 +537,18 @@ PanelWindow {
     Process {
         id: _deleteProc
         onExited: (code) => { if (code === 0) win._reload() }
+    }
+
+    Process {
+        id: _wipeProc
+        onExited: (code) => {
+            if (code === 0) {
+                _grid.setHistory([])
+                win._showStatus("Clipboard history cleared", true)
+            } else {
+                win._showStatus("Could not clear history", false)
+            }
+        }
     }
 
     Process {
@@ -426,32 +577,81 @@ PanelWindow {
         }
     }
 
+    Timer {
+        id: _statusTimer
+        interval: 3000
+        onTriggered: win._status = ""
+    }
+
+    Timer {
+        id: _clearTimer
+        interval: 4000
+        onTriggered: win._clearArmed = false
+    }
+
     function _activate(): void {
         _searchField.text = ""
         _error = ""
-        _grid.filter("")
+        _status = ""
+        _clearArmed = false
+        _grid.rebuild("")
         _focusTimer.restart()
+        void ClipboardPins.pins
         if (_missingCliphist) {
-            _grid.setAll([])
-            _error = "Install cliphist to use clipboard history"
+            _grid.setHistory([])
+            if (ClipboardPins.pins.length === 0)
+                _error = "Install cliphist to use clipboard history"
             return
         }
-        if (_missingWlCopy) {
-            _grid.setAll([])
-            _error = "Install wl-clipboard to copy from history"
-            return
-        }
+        if (_missingWlCopy)
+            _showStatus("Install wl-clipboard to copy", false)
         _reload()
     }
 
     function _reload(): void {
+        // Opening can call _activate twice (Component.onCompleted and
+        // visibleChanged). Re-execing would SIGTERM the in-flight list and
+        // surface a spurious failure, so let the running one finish.
+        if (_listProc.running) return
         _listProc.exec(["cliphist", "list"])
+    }
+
+    function _showStatus(message: string, ok: bool): void {
+        _status = message
+        _statusOk = ok
+        _statusTimer.restart()
     }
 
     function _delete(entry): void {
         if (!entry) return
+        if (entry.pinned) {
+            ClipboardPins.unpin(entry.pinId)
+            _showStatus("Unpinned", true)
+            return
+        }
         _deleteProc.exec(["bash", "-c",
             'printf "%s\\n" "$1" | cliphist delete', "bash", String(entry.id)])
+    }
+
+    function _togglePin(entry): void {
+        if (!entry) return
+        if (entry.pinned) {
+            ClipboardPins.unpin(entry.pinId)
+            _showStatus("Unpinned", true)
+            return
+        }
+        ClipboardPins.pin(entry)
+    }
+
+    function _requestClear(): void {
+        if (!_clearArmed) {
+            _clearArmed = true
+            _clearTimer.restart()
+            return
+        }
+        _clearArmed = false
+        _clearTimer.stop()
+        if (!_wipeProc.running) _wipeProc.exec(["cliphist", "wipe"])
     }
 
     function _requestThumb(id): void {
@@ -477,6 +677,7 @@ PanelWindow {
     }
     Component.onCompleted: {
         if (ClipboardState.open) _activate()
+        void ClipboardPins.pins
         // Thumbnails duplicate image entries; drop ones no longer in recent use.
         _pruneProc.exec(["bash", "-c",
             'find "$1" -type f -mtime +14 -delete 2>/dev/null || true',
@@ -517,7 +718,14 @@ PanelWindow {
                 const dims = (m[2] && m[3]) ? " · " + m[2] + "×" + m[3] : ""
                 preview = (mime.length > 0 ? "Image" : "Binary data") + dims
             }
-            out.push({ id: id, preview: preview, mime: mime, isImage: mime.length > 0 })
+            out.push({
+                key: "h:" + id,
+                id: id,
+                preview: preview,
+                mime: mime,
+                isImage: mime.length > 0,
+                pinned: false
+            })
         }
         return out
     }
@@ -525,14 +733,21 @@ PanelWindow {
     function _copy(entry): void {
         if (!entry) return
         if (_missingWlCopy) {
-            _grid.setAll([])
-            _error = "Install wl-clipboard to copy from history"
+            _showStatus("Install wl-clipboard to copy", false)
             return
         }
-        const script = entry.mime.length > 0
-            ? 'cliphist decode "$1" | wl-copy --type "$2"'
-            : 'cliphist decode "$1" | wl-copy'
-        Quickshell.execDetached(["bash", "-c", script, "bash", String(entry.id), entry.mime || ""])
+        if (entry.pinned) {
+            const path = ClipboardPins.contentPath(entry)
+            const script = entry.mime.length > 0
+                ? 'wl-copy --type "$2" < "$1"'
+                : 'wl-copy < "$1"'
+            Quickshell.execDetached(["bash", "-c", script, "bash", path, entry.mime || ""])
+        } else {
+            const script = entry.mime.length > 0
+                ? 'cliphist decode "$1" | wl-copy --type "$2"'
+                : 'cliphist decode "$1" | wl-copy'
+            Quickshell.execDetached(["bash", "-c", script, "bash", String(entry.id), entry.mime || ""])
+        }
         ClipboardState.close()
     }
 }

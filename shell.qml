@@ -185,6 +185,11 @@ ShellRoot {
         surface: Component { ClipboardPopup { targetScreen: ClipboardState.triggerScreen ?? root.activeOverlayScreen } }
     }
 
+    PopupLoader {
+        wantOpen: CheatsheetState.open
+        surface: Component { KeybindCheatsheet { targetScreen: CheatsheetState.triggerScreen ?? root.activeOverlayScreen } }
+    }
+
     // IPC: `qs ipc -p ~/.config/Flawed-Shell call clipboard toggle`
     IpcHandler {
         target: "clipboard"
@@ -201,6 +206,42 @@ ShellRoot {
         }
         function hide(): void { ClipboardState.close() }
         function isOpen(): bool { return ClipboardState.open }
+    }
+
+    // IPC: `qs ipc -p ~/.config/Flawed-Shell call launcher toggle`
+    IpcHandler {
+        target: "launcher"
+
+        function toggle(): void {
+            if (LauncherState.open) { LauncherState.close(); return }
+            const screen = root.activeOverlayScreen
+            LauncherState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function show(): void {
+            if (LauncherState.open) return
+            const screen = root.activeOverlayScreen
+            LauncherState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function hide(): void { LauncherState.close() }
+        function isOpen(): bool { return LauncherState.open }
+    }
+
+    // IPC: `qs ipc -p ~/.config/Flawed-Shell call cheatsheet toggle`
+    IpcHandler {
+        target: "cheatsheet"
+
+        function toggle(): void {
+            if (CheatsheetState.open) { CheatsheetState.close(); return }
+            const screen = root.activeOverlayScreen
+            CheatsheetState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function show(): void {
+            if (CheatsheetState.open) return
+            const screen = root.activeOverlayScreen
+            CheatsheetState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function hide(): void { CheatsheetState.close() }
+        function isOpen(): bool { return CheatsheetState.open }
     }
 
     PopupLoader {

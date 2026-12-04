@@ -33,5 +33,6 @@ WallpaperSection 1.0 WallpaperSection.qml
 MediaPopup      1.0 MediaPopup.qml
 LauncherPopup   1.0 LauncherPopup.qml
 ClipboardPopup  1.0 ClipboardPopup.qml
+KeybindCheatsheet 1.0 KeybindCheatsheet.qml
 NotificationPopup 1.0 NotificationPopup.qml
 PageShell       1.0 PageShell.qml

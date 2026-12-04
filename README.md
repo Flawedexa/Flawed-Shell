@@ -49,6 +49,8 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 | area | action |
 |---|---|
 | workspaces | left-click switches; click the active marker to open the menu, right-click it for quick actions; middle-click moves the focused window; scroll switches when enabled |
+| launcher | Super+Space opens the native app launcher; type to filter, Enter launches |
+| cheatsheet | Super+/ opens a searchable list of every Hyprland keybind |
 | menu | Escape closes pickers and confirmations first, then the menu; click outside to close |
 | clock | left-click opens the calendar; middle-click cycles seconds/date |
 | calendar | scroll, arrows, or Left/Right changes month; the header jumps back to today |
@@ -57,9 +59,11 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 | brightness | scroll adjusts; arrow keys when focused |
 | tray | left-click focuses/activates; middle-click secondary activate; right-click opens the menu; resting the pointer reveals the app name |
 | history | click an entry to expand its full text; hover for per-item dismiss |
-| clipboard | Super+V opens the history popup; type to filter, Enter or click copies and closes, hover an entry to delete it |
+| clipboard | Super+V opens the history popup; type to filter, Enter or click copies, Space pins, Delete removes, and Clear history keeps pins |
 | settings | Ctrl+F searches sections; General → Backup exports or imports settings as JSON, and an import asks to confirm |
 | updates | shell updates install only after confirmation; background checks only update the badge |
+
+Clipboard pins are copied into `~/.local/state/flawed-shell/clipboard`, so clearing history or evicting old cliphist entries never drops them.
 
 ## Resource use
 

@@ -382,7 +382,12 @@ PageShell {
                             { value: "neutral",   label: "Neutral"   },
                             { value: "wallpaper", label: "Wallpaper" }
                         ]
-                        onChosen: (v) => ShellSettings.neutralTheme = (v === "neutral")
+                        onChosen: (v) => {
+                            ShellSettings.neutralTheme = (v === "neutral")
+                            // Wallpaper mode reads the generated palette; make
+                            // sure it reflects the current wallpaper immediately.
+                            if (v === "wallpaper") WallpaperTheme.refresh()
+                        }
                     }
                 }
 
@@ -687,7 +692,7 @@ PageShell {
                     visible: SystemTools.ready && SystemTools.hasMatugen
                     ToggleRow {
                         glyph: "󰔎"; label: "Generate theme"
-                        description: "Regenerate Material colours from new wallpapers (shell restarts)"
+                        description: "Rebuild the palette automatically when the wallpaper changes"
                         checked: ShellSettings.matugenAuto
                         onToggled: ShellSettings.matugenAuto = !ShellSettings.matugenAuto
                     }
@@ -704,6 +709,30 @@ PageShell {
                         sourceComponent: Component {
                             Column {
                                 width: parent.width
+
+                                SectionLabel { label: "PALETTE" }
+                                SettingsCard {
+                                    ChoiceChipRow {
+                                        glyph: "󰏘"; label: "Mood"
+                                        currentValue: ShellSettings.matugenPalette
+                                        model: [
+                                            { value: "balanced", label: "Balanced" },
+                                            { value: "vivid",    label: "Vivid"    },
+                                            { value: "muted",    label: "Muted"    }
+                                        ]
+                                        onChosen: (v) => ShellSettings.matugenPalette = v
+                                    }
+                                    ControlRow {
+                                        glyph: "󰑐"
+                                        title: "Regenerate now"
+                                        status: WallpaperTheme.busy
+                                            ? "Reading the wallpaper…"
+                                            : (WallpaperTheme.lastError.length > 0
+                                                ? WallpaperTheme.lastError
+                                                : "Rebuild the palette from " + (ShellSettings.wallpaperCurrent.split("/").pop() || "the wallpaper"))
+                                        onActivated: WallpaperTheme.refresh()
+                                    }
+                                }
 
                                 SectionLabel { label: "ACCENT" }
                                 SettingsCard {

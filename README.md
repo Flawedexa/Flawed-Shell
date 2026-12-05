@@ -65,6 +65,8 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 
 Clipboard pins are copied into `~/.local/state/flawed-shell/clipboard`, so clearing history or evicting old cliphist entries never drops them.
 
+Wallpaper theming lives in Settings → Theme → Source → Wallpaper. The palette is regenerated from the current image with `matugen` (Balanced/Vivid/Muted moods), cached in `last-theme.json` so a restart paints correctly before the first run, and refreshed automatically when the wallpaper changes. Script it with `qs ipc -p ~/.config/Flawed-Shell call theme refresh` or `call theme palette vivid`.
+
 ## Resource use
 
 Idle sits around 0.8% CPU and ~100 MB PSS (RSS reads higher because it counts shared Qt/graphics mappings in full). The cava visualizer is the main optional cost and runs only while media is playing. Measure your own session with `bash scripts/bench.sh 10`.

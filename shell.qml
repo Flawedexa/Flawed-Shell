@@ -34,6 +34,7 @@ ShellRoot {
         void SystemAlerts.armed
         void NotifWatch.armed
         void Screenshot.armed
+        void WallpaperTheme.armed
     }
 
     Lock {}

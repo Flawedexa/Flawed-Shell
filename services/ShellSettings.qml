@@ -19,6 +19,7 @@ Singleton {
     property bool   neutralAccentAuto:   false
     property string neutralAccent:       "#bb9af7"   // soft violet; sits in a hue gap from the Tokyo Night status colors
     property string matugenAccentRole:   "primary"   // which material role drives the accent in wallpaper mode
+    property string matugenPalette:      "balanced"  // "balanced" | "vivid" | "muted" — matugen scheme preset
     property string baseTone:            "charcoal"
     property string customBase:          "#0a0b10"
     property bool   matugenAuto:         false
@@ -237,6 +238,7 @@ Singleton {
         { k: "neutralAccentAuto",   t: "bool" },
         { k: "neutralAccent",       t: "re",   re: /^#[0-9a-fA-F]{6}$/ },
         { k: "matugenAccentRole",   t: "enum", vals: ["primary", "secondary", "tertiary"] },
+        { k: "matugenPalette",      t: "enum", vals: ["balanced", "vivid", "muted"] },
         { k: "baseTone",            t: "enum", vals: ["black", "auto", "white", "custom"] },
         { k: "customBase",          t: "re",   re: /^#[0-9a-fA-F]{6}$/ },
         { k: "matugenAuto",         t: "bool" },

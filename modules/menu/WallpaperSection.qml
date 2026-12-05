@@ -20,9 +20,8 @@ Item {
             "swww img \"" + path + "\" 2>/dev/null || " +
             "(pkill -x swaybg 2>/dev/null; swaybg -i \"" + path + "\" -m fill &)"
         _setter.exec(["bash", "-c", cmd])
-        if (ShellSettings.matugenAuto)
-            _matuGen.exec(["matugen", "image", path,
-                "--json", "hex", "--prefer", "darkness"])
+        // WallpaperTheme listens for wallpaperCurrent changes; the palette is
+        // regenerated there so boot, the picker, and the settings UI share one path.
     }
 
 
@@ -38,25 +37,6 @@ Item {
         if (!dir || dir.length === 0) { root._images = []; return }
         _scanner.exec(["bash", "-c",
             "d=\"" + dir + "\"; d=\"${d/#\\~/$HOME}\"; ls -1 \"$d\" 2>/dev/null | grep -iE '\\.(jpg|jpeg|png|gif|bmp|webp)$' | sort | while IFS= read -r f; do echo \"$d/$f\"; done"])
-    }
-
-    readonly property string _configDir: {
-        const env = Quickshell.env("XDG_CONFIG_HOME")
-        const base = (env && String(env).length > 0)
-            ? String(env)
-            : String(Quickshell.env("HOME")) + "/.config"
-        return base + "/Flawed-Shell"
-    }
-    readonly property string _themeFile: root._configDir + "/last-theme.json"
-
-    FileView {
-        id: _themeStore
-        path: root._themeFile
-        atomicWrites: true
-        onLoaded: {
-            const text = _themeStore.text()
-            if (text && text.length > 0) MatugenColors.updateFromJson(text)
-        }
     }
 
     Process {
@@ -75,41 +55,8 @@ Item {
         stdout: StdioCollector { }
     }
 
-    Process {
-        id: _matuGen
-        stdout: StdioCollector { id: _matuOut }
-        onExited: (code) => {
-            if (code !== 0) {
-                console.warn("Flawed-Shell: matugen exited with code", code)
-                return
-            }
-            const raw = (_matuOut.text ?? "").trim()
-            const brace = raw.indexOf("{")
-            if (brace < 0) {
-                console.warn("Flawed-Shell: matugen output contains no JSON")
-                return
-            }
-            const json = raw.substring(brace)
-            MatugenColors.updateFromJson(json)
-            _themeStore.setText(json + "\n")
-        }
-    }
-
     onVisibleChanged: { if (visible) _scanWallpapers() }
-    Component.onCompleted: {
-        _scanWallpapers()
-        if (ShellSettings.ready && ShellSettings.matugenAuto && ShellSettings.wallpaperCurrent)
-            _matuGen.exec(["matugen", "image", ShellSettings.wallpaperCurrent,
-                "--json", "hex", "--prefer", "darkness"])
-    }
-    Connections {
-        target: ShellSettings
-        function onReadyChanged() {
-            if (ShellSettings.ready && ShellSettings.matugenAuto && ShellSettings.wallpaperCurrent)
-                _matuGen.exec(["matugen", "image", ShellSettings.wallpaperCurrent,
-                    "--json", "hex", "--prefer", "darkness"])
-        }
-    }
+    Component.onCompleted: _scanWallpapers()
 
     function _isActive(slot: int): bool {
         const idx = root._offset + slot

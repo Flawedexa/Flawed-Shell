@@ -12,7 +12,7 @@ Item {
     // "none" draws no mark and reserves no slot, so the Row collapses to a single
     // uniform gap between widgets — clean spacing, no group dividers at all.
     readonly property bool   _none:  _style === "none"
-    readonly property color  _base:  ShellSettings.neutralTheme ? Theme.subtext : Theme.mix(Theme.subtext, Theme.accent, 0.10)
+    readonly property color  _base:  Theme.mix(Theme.subtext, Theme.accent, ShellSettings.neutralTheme ? 0.16 : 0.30)
     readonly property color  _col:   Theme.withAlpha(_base, ShellSettings.dotOpacity)
     readonly property bool   _slash: _style === "slash"
     readonly property int    _slotW: Metrics.dotSlot(_slash)

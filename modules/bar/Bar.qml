@@ -121,8 +121,13 @@ PanelWindow {
             anchors.fill: parent
             radius: surface.radius
             antialiasing: surface.radius > 0
-            color: Theme.panel
             opacity: contents.opacity
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.barSurfaceStart }
+                GradientStop { position: 0.5; color: Theme.panel }
+                GradientStop { position: 1.0; color: Theme.barSurfaceEnd }
+            }
         }
 
         Rectangle {
@@ -174,8 +179,8 @@ PanelWindow {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0;  color: "transparent" }
-                GradientStop { position: 0.25; color: Theme.withAlpha(Theme.subtext, _barLine._a) }
-                GradientStop { position: 0.75; color: Theme.withAlpha(Theme.subtext, _barLine._a) }
+                GradientStop { position: 0.25; color: Theme.withAlpha(Theme.barEdge, _barLine._a) }
+                GradientStop { position: 0.75; color: Theme.withAlpha(Theme.barEdge, _barLine._a) }
                 GradientStop { position: 1.0;  color: "transparent" }
             }
         }
@@ -260,7 +265,7 @@ PanelWindow {
             antialiasing: surface.radius > 0
             color: "transparent"
             border.width: bar.wrapUnderline && ShellSettings.barBorderVisible ? 1 : 0
-            border.color: Theme.withAlpha(Theme.mix(Theme.subtext, Theme.accent, 0.30),
+            border.color: Theme.withAlpha(Theme.barEdge,
                 Math.min(0.42, 0.20 * ShellSettings.barLineStrength))
             opacity: contents.opacity
             visible: border.width > 0 && opacity > 0.001

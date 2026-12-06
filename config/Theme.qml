@@ -60,6 +60,19 @@ Singleton {
         : background
     readonly property color popup: withAlpha(_menuBg, ShellSettings.menuOpacity)
 
+    // Bar surface: in Wallpaper mode the strip picks up a whisper of the
+    // generated accent at its ends, while the centre stays the plain panel so
+    // text contrast doesn't drift. Neutral stays effectively flat.
+    readonly property color barSurfaceStart: withAlpha(mix(panel, accent, _n ? 0.015 : 0.075), panel.a)
+    readonly property color barSurfaceEnd:   withAlpha(mix(panel, accent, _n ? 0.005 : 0.035), panel.a)
+    // Group capsules: one quiet elevation step above the bar, so the clusters
+    // read as islands without adding another full panel.
+    readonly property color barCapsule:      withAlpha(mix(panel, text, 0.05), Math.min(0.55, panel.a * 0.9))
+    readonly property color barCapsuleLine:  withAlpha(mix(subtext, accent, _n ? 0.14 : 0.26), 0.16)
+    // Edge hairline: neutral keeps the old subtext seam; Wallpaper leans it
+    // toward the generated accent.
+    readonly property color barEdge:         _n ? subtext : mix(subtext, accent, 0.32)
+
     // tonal elevation: dark-mode depth reads lighter-on-darker, so menu surfaces step UP from base (~6/8% toward text). cards/panels = L1, interactive tiles a hair higher.
     readonly property color menuPane:        _n ? withAlpha(mix(_menuBg, text, 0.030), ShellSettings.menuOpacity)
                                                 : withAlpha(mix(_menuBg, surface, 0.18), ShellSettings.menuOpacity)

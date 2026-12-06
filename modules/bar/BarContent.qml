@@ -105,6 +105,44 @@ Item {
     readonly property var _sepsLeft:  _computeSeps(_repLeft)
     readonly property var _sepsRight: _computeSeps(_repRight)
 
+    // ── Group capsules ─────────────────────────────────────────────────────
+    // A quiet elevation behind each widget cluster. The bar itself stays one
+    // layer surface; this only breaks the strip into a left and right island
+    // so the eye reads structure before it reads individual widgets.
+    Rectangle {
+        id: _leftCapsule
+        z: -1
+        anchors.left:           leftGroup.left
+        anchors.leftMargin:     -8
+        anchors.verticalCenter: parent.verticalCenter
+        width:  leftGroup.width + 16
+        height: Math.min(parent.height - 4, 30)
+        radius: height / 2
+        antialiasing: true
+        color:        Theme.barCapsule
+        border.width: 1
+        border.color: Theme.barCapsuleLine
+        visible: leftGroup.width > 0.5
+        Behavior on width { enabled: !ShellSettings.reduceMotion; NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
+    }
+
+    Rectangle {
+        id: _rightCapsule
+        z: -1
+        anchors.right:          rightGroup.right
+        anchors.rightMargin:    -8
+        anchors.verticalCenter: parent.verticalCenter
+        width:  rightGroup.width + 16
+        height: Math.min(parent.height - 4, 30)
+        radius: height / 2
+        antialiasing: true
+        color:        Theme.barCapsule
+        border.width: 1
+        border.color: Theme.barCapsuleLine
+        visible: rightGroup.width > 0.5
+        Behavior on width { enabled: !ShellSettings.reduceMotion; NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic } }
+    }
+
     // ── Left ────────────────────────────────────────────────────────────────
     Row {
         id: leftGroup

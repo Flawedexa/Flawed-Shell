@@ -1318,6 +1318,12 @@ PageShell {
                         checked: ShellSettings.mediaWidgetHelper
                         onToggled: ShellSettings.mediaWidgetHelper = !ShellSettings.mediaWidgetHelper
                     }
+                    ToggleRow {
+                        glyph: "󰝚"; label: "Album art"
+                        description: "Show the track cover before the media title"
+                        checked: ShellSettings.mediaWidgetArt
+                        onToggled: ShellSettings.mediaWidgetArt = !ShellSettings.mediaWidgetArt
+                    }
                 }
 
                 SectionLabel { label: "VISUALIZER" }

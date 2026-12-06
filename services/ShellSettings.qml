@@ -10,6 +10,7 @@ Singleton {
 
     property bool   mediaProgress:       false
     property bool   mediaWidgetHelper:   false
+    property bool   mediaWidgetArt:      true    // show the track cover before the media title
     property string mediaVisualizerPreset: "balanced" // "eco" | "balanced" | "smooth"
     property string mediaVisualizerStyle:  "wave"     // "wave" | "bars" | "pulse"
     property real   mediaVisualizerIntensity: 1.0
@@ -229,6 +230,7 @@ Singleton {
     readonly property var _schema: [
         { k: "mediaProgress",       t: "bool" },
         { k: "mediaWidgetHelper",   t: "bool" },
+        { k: "mediaWidgetArt",      t: "bool" },
         { k: "mediaVisualizerPreset", t: "enum", vals: ["eco", "balanced", "smooth"] },
         { k: "mediaVisualizerStyle",  t: "enum", vals: ["wave", "bars", "pulse"] },
         { k: "mediaVisualizerIntensity", t: "real", min: 0.55, max: 1.65 },

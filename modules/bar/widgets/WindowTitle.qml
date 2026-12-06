@@ -39,6 +39,21 @@ Item {
                                             || toplevel?.lastIpcObject?.initialClass
                                             || "")
 
+    // Resolve the live app id to a desktop-entry icon, mirroring Workspaces.
+    readonly property string _appIcon: {
+        const raw = String(currentApp || "").trim()
+        if (raw.length === 0) return ""
+        const key = raw.toLowerCase()
+        const de = DesktopEntries.heuristicLookup(raw)
+        const tail = key.indexOf(".") >= 0 ? key.split(".").pop() : ""
+        const candidates = [de && de.icon, key, tail].filter(Boolean)
+        for (let i = 0; i < candidates.length; i++) {
+            const p = Quickshell.iconPath(candidates[i], true)
+            if (p && p.length > 0) return p
+        }
+        return ""
+    }
+
     function _clean(s: string): string {
         const raw = String(s || "").trim()
         if (!raw) return ""
@@ -104,10 +119,10 @@ Item {
     // present when the title is empty or just echoes the app; overflow is
     // elided by the Text below.
     readonly property string _formatted: {
-        const appCol   = _hex(Theme.subtext, 1.0)
+        const appCol   = _hex(Theme.mix(Theme.subtext, Theme.accent, ShellSettings.neutralTheme ? 0.30 : 0.50), 1.0)
         const titleCol = _hex(Theme.text, 1.0)
         if (_shownShowApp && _shownApp.length > 0 && _shownTitle.length > 0 && !_titleMatchesApp) {
-            const dotCol = _hex(Theme.subtext, ShellSettings.dotOpacity)
+            const dotCol = _hex(Theme.mix(Theme.subtext, Theme.accent, 0.35), ShellSettings.dotOpacity)
             // Drawn separator styles in Dot.qml need a text equivalent here.
             // │ (U+2502) renders as a thinner stroke than ASCII | in most fonts.
             const sep = (ShellSettings.dotStyle === "line" || ShellSettings.dotStyle === "|") ? "│"
@@ -209,36 +224,74 @@ Item {
     // in the same frame. Animating the box after the text changed left the new
     // title clipped at both ends (no ellipsis) while the box caught up; in the
     // animated swap path the snap happens while the text is faded out anyway.
-    implicitWidth:  Math.ceil(content.width)
+    implicitWidth:  Math.ceil(contentRow.width)
     implicitHeight: parent ? parent.height : ShellSettings.barHeight
+
+    // Icon + spacing the title row reserves when the app label is enabled.
+    readonly property real _iconBudget: ShellSettings.showWindowTitleApp ? 19 : 0
 
     Item {
         anchors.fill: parent
         clip: true
 
-        Text {
-            id: content
-            x: Math.round((parent.width - width) / 2)
-            anchors.verticalCenter:       parent.verticalCenter
+        Row {
+            id: contentRow
+            anchors.centerIn: parent
             anchors.verticalCenterOffset: root._y
+            spacing: ShellSettings.showWindowTitleApp ? 5 : 0
             opacity:         root._op
             visible:         root._op > 0
             scale:           root._scale
             transformOrigin: Item.Center
 
-            text:           root._formatted
-            textFormat:     Text.StyledText
-            font.family:    Settings.font
-            font.pixelSize: Settings.fontSize
-            renderType:     Text.NativeRendering
-            elide:          Text.ElideRight
-            // Cap at 25% of the screen, and at the width the bar actually gave us, so a
-            // crowded bar elides from the right instead of cropping the centered text on
-            // both ends. Uses availableWidth (which doesn't animate during a title swap)
-            // rather than the animated box width, so the text snaps to the new title.
-            width:          Math.ceil(Math.min(implicitWidth,
-                                     root.availableWidth >= 0 ? root.availableWidth : implicitWidth,
-                                     Math.round(root.screen.width * 0.25)))
+            Item {
+                id: _iconSlot
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ShellSettings.showWindowTitleApp
+                width:  visible ? 14 : 0
+                height: 14
+
+                Image {
+                    id: _iconImage
+                    anchors.fill: parent
+                    source: root._appIcon
+                    sourceSize.width: 28
+                    sourceSize.height: 28
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    visible: status === Image.Ready
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: _iconImage.status !== Image.Ready
+                    text: "󰣆"
+                    color: Theme.withAlpha(Theme.subtext, 0.75)
+                    font.family: Settings.font
+                    font.pixelSize: Settings.fontSize - 1
+                    renderType: Text.NativeRendering
+                }
+            }
+
+            Text {
+                id: content
+                anchors.verticalCenter: parent.verticalCenter
+
+                text:           root._formatted
+                textFormat:     Text.StyledText
+                font.family:    Settings.font
+                font.pixelSize: Settings.fontSize
+                renderType:     Text.NativeRendering
+                elide:          Text.ElideRight
+                // Cap at the space the bar actually gave us minus the icon, and
+                // at 25% of the screen, so a crowded bar elides from the right
+                // instead of cropping the centered text on both ends.
+                width:          Math.ceil(Math.min(implicitWidth,
+                                         root.availableWidth >= 0
+                                             ? Math.max(0, root.availableWidth - root._iconBudget)
+                                             : implicitWidth,
+                                         Math.round(root.screen.width * 0.25)))
+            }
         }
     }
 }

@@ -26,6 +26,13 @@ Item {
     readonly property string _playGlyph: Media.playing ? "󰏤" : "󰐊"
     property real textBudget: -1
 
+    function _artSource(u): string {
+        const s = String(u || "")
+        if (s.length === 0) return ""
+        if (s.indexOf("://") >= 0 || s.indexOf("qrc:") === 0) return s
+        return "file://" + s
+    }
+
     readonly property real _scrollSpeed:     38    // px/sec
     readonly property int  _scrollHoldStart: 900   // short: title start already visible on entry
     readonly property int  _scrollHoldEnd:   2200  // long: user reads the end
@@ -96,6 +103,21 @@ Item {
                 NumberAnimation { duration: Motion.ms(420); easing.type: Easing.Linear }
             }
         }
+
+        // Playhead: a tiny accent dot makes the progress read at bar scale.
+        Rectangle {
+            visible: Media.hasPosition && parent.width > 0
+            width: 3; height: 3; radius: 1.5
+            x: Math.max(0, Math.min(parent.width - width,
+                parent.width * Media.positionRatio - width / 2))
+            anchors.verticalCenter: parent.verticalCenter
+            color: Theme.accent
+            antialiasing: true
+            Behavior on x {
+                enabled: Media.playing && !ShellSettings.reduceMotion
+                NumberAnimation { duration: Motion.ms(420); easing.type: Easing.Linear }
+            }
+        }
     }
 
     Loader {
@@ -108,8 +130,51 @@ Item {
     Row {
         id: _content
         anchors.verticalCenter: parent.verticalCenter
-        spacing: root._helperEnabled ? 5 : 0
-        height: Math.max(_playIcon.implicitHeight, textClip.height)
+        spacing: root._helperEnabled || ShellSettings.mediaWidgetArt ? 5 : 0
+        height: Math.max(18, _playIcon.implicitHeight, textClip.height)
+
+        // Track cover: a small square thumbnail with a fallback glyph while the
+        // player hasn't published art yet. The slot stays reserved so the title
+        // doesn't jump when art arrives.
+        Item {
+            id: _artSlot
+            anchors.verticalCenter: parent.verticalCenter
+            visible: ShellSettings.mediaWidgetArt
+            width:  visible ? 18 : 0
+            height: 18
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 4
+                antialiasing: true
+                color: Theme.menuControl
+                border.width: 1
+                border.color: Theme.menuControlLine
+            }
+
+            Image {
+                id: _artImage
+                anchors.fill: parent
+                anchors.margins: 1
+                source: root._artSource(Media.stableArtUrl)
+                sourceSize.width: 36
+                sourceSize.height: 36
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+                visible: status === Image.Ready
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: _artImage.status !== Image.Ready
+                text: "󰝚"
+                color: Theme.withAlpha(Theme.subtext, 0.70)
+                font.family: Settings.font
+                font.pixelSize: Settings.fontSize - 2
+                renderType: Text.NativeRendering
+            }
+        }
 
         Item {
             id: _playIconSlot

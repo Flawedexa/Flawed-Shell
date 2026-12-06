@@ -76,7 +76,7 @@ Singleton {
     }
 
     function _hasBarKind(kind: string): bool {
-        return kind !== "battery" && kind !== "temp" && kind !== "notif"
+        return kind !== "battery" && kind !== "temp" && kind !== "notif" && kind !== "media"
     }
 
     function _barColor(kind: string, value: real, muted: bool, base: color): color {
@@ -374,6 +374,30 @@ Singleton {
         function onConflictChanged() {
             if (NotifWatch.conflict.length === 0) return
             root.showAlert("notif", "󰂛", 0, "Notifications blocked · " + NotifWatch.conflict, Theme.warning)
+        }
+    }
+
+    // Track changes feed the island. Prime on the first title after startup so
+    // the track already playing when the shell loads doesn't pop an OSD; only
+    // a real later change (or the next track) does.
+    property string _lastMediaTitle: ""
+    property bool   _mediaPrimed: false
+    Connections {
+        target: Media
+        function onTitleChanged() {
+            const t = Media.title || ""
+            if (t.length === 0) return
+            if (!root._mediaPrimed) {
+                root._mediaPrimed = true
+                root._lastMediaTitle = t
+                return
+            }
+            if (t === root._lastMediaTitle) return
+            root._lastMediaTitle = t
+            if (!root._armed || !ShellSettings.osdMediaTrack) return
+            if (!Media.playing || Media.artist.length === 0 && Media.title.length === 0) return
+            const label = Media.artist.length > 0 ? Media.title + " · " + Media.artist : Media.title
+            root.showAlert("media", "󰝚", 1.0, label, Theme.accent)
         }
     }
 }

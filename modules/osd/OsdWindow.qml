@@ -19,12 +19,20 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "flawed-osd"
 
-    implicitHeight: 150
+    // Tall enough for the island's worst case (several stacked rows) without
+    // clipping the last row; the surface itself is transparent and click-through.
+    implicitHeight: 300
 
     readonly property bool _bottom: ShellSettings.barPosition === "bottom"
     readonly property int _barInset: ShellSettings.barFloating ? 4 : 0
     readonly property int _edgeY: _barInset + ShellSettings.barHeight + 8
-    readonly property bool _active: !ShellSettings.osdBarIntegrated || OsdBarState.barConcealed
+    // With the bar concealed under a fullscreen window there is no bar to clear.
+    readonly property int _edgeMargin: OsdBarState.barConcealed ? 8 : _edgeY
+    // Bar-inline mode wins when it is on; otherwise the floating surface is
+    // the island (when enabled) or the original pill stack.
+    readonly property bool _island: ShellSettings.osdIsland && !ShellSettings.osdBarIntegrated
+    readonly property bool _active: !ShellSettings.osdBarIntegrated
+        || OsdBarState.barConcealed
 
     anchors {
         top:    !osd._bottom
@@ -33,8 +41,8 @@ PanelWindow {
         right:  true
     }
 
-    margins.top:    osd._bottom ? 0 : osd._edgeY
-    margins.bottom: osd._bottom ? osd._edgeY : 0
+    margins.top:    osd._bottom ? 0 : osd._edgeMargin
+    margins.bottom: osd._bottom ? osd._edgeMargin : 0
     mask: Region {}
 
     visible: osd._active && OsdBarState.activeCount > 0
@@ -43,6 +51,7 @@ PanelWindow {
         id: stack
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 6
+        visible: !osd._island
 
         states: [
             State {
@@ -63,7 +72,7 @@ PanelWindow {
             // In integrated mode this window is hidden. Detach the model as
             // well so its delegates do not continue measuring text,
             // relaying out, and running transitions behind the bar OSD.
-            model: osd._active ? OsdBarState.entries : null
+            model: osd._active && !osd._island ? OsdBarState.entries : null
 
             delegate: Item {
                 id: card
@@ -307,6 +316,15 @@ PanelWindow {
                 }
             }
         }
+    }
+
+    OsdIsland {
+        active: osd._island
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top:    osd._bottom ? undefined : parent.top
+        anchors.bottom: osd._bottom ? parent.bottom : undefined
+        anchors.topMargin:    6
+        anchors.bottomMargin: 6
     }
 }
 

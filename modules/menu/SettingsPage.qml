@@ -1509,21 +1509,42 @@ PageShell {
                         checked: ShellSettings.osdEnabled
                         onToggled: ShellSettings.osdEnabled = !ShellSettings.osdEnabled
                     }
-                    // Mode: floating pill vs bar-inline. Drives which sub-options apply.
+                    // Mode: bar-inline vs floating. When floating, the island
+                    // layout is the default surface; the pill stack is the
+                    // alternative.
                     ToggleRow {
                         glyph: "󰀱"; label: "Show in bar"
-                        description: "Uses the overlay monitor's bar center instead of the floating OSD pill"
+                        description: "Uses the overlay monitor's bar center instead of a floating OSD"
                         enabled: ShellSettings.osdEnabled
                         checked: ShellSettings.osdBarIntegrated
                         onToggled: ShellSettings.osdBarIntegrated = !ShellSettings.osdBarIntegrated
                     }
                     ToggleRow {
+                        glyph: "󰍜"; label: "Island layout"
+                        description: "One morphing top-center capsule that grows as OSD entries arrive"
+                        enabled: ShellSettings.osdEnabled && !ShellSettings.osdBarIntegrated
+                        checked: ShellSettings.osdIsland
+                        onToggled: ShellSettings.osdIsland = !ShellSettings.osdIsland
+                        dependsNote: ShellSettings.osdBarIntegrated ? "Floating mode only" : ""
+                    }
+                    ToggleRow {
+                        glyph: "󰝚"; label: "Track changes"
+                        description: "Show the island when the playing track changes"
+                        enabled: ShellSettings.osdEnabled && ShellSettings.osdIsland && !ShellSettings.osdBarIntegrated
+                        checked: ShellSettings.osdMediaTrack
+                        onToggled: ShellSettings.osdMediaTrack = !ShellSettings.osdMediaTrack
+                    }
+                    ToggleRow {
                         glyph: "󰖲"; label: "Match bar shape"
                         enabled: ShellSettings.osdEnabled && !ShellSettings.osdBarIntegrated
+                            && !ShellSettings.osdIsland
                         checked: ShellSettings.osdMatchBar
                         onToggled: ShellSettings.osdMatchBar = !ShellSettings.osdMatchBar
                         description: "Pill takes the bar's height and corner radius"
-                        dependsNote: ShellSettings.osdEnabled ? "Pill only" : ""
+                        dependsNote: ShellSettings.osdEnabled
+                            ? ((ShellSettings.osdIsland && !ShellSettings.osdBarIntegrated)
+                                ? "Island has its own shape" : "Pill only")
+                            : ""
                     }
                     ChoiceChipRow {
                         glyph: "󰔛"; label: "Dismiss after"

@@ -51,6 +51,7 @@ Item {
         }
     }
     Connections { target: ShellSettings; function onOsdBarIntegratedChanged() { root._sync() } }
+    Connections { target: ShellSettings; function onOsdIslandChanged() { root._sync() } }
 
     states: [
         State { name: "hidden";  PropertyChanges { target: root; _op: 0;   _y: root._slide } },

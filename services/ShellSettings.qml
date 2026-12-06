@@ -61,6 +61,8 @@ Singleton {
     property bool   osdChargedNotify: false  // one-shot OSD peek when the battery reaches full
     property bool   osdBarIntegrated: false  // β: show OSD inline in the bar center instead of a floating pill
     property bool   osdMatchBar:      true   // floating OSD pill adopts the bar's height + corner radius
+    property bool   osdIsland:        true   // one morphing capsule instead of a stack of OSD pills
+    property bool   osdMediaTrack:    true   // pop the island when the track changes
     property bool   reduceMotion:        false
     property real   uiScale:             1.0     // shell font scale, 0.8–1.15
     property int    fontSize:            12
@@ -287,6 +289,8 @@ Singleton {
         { k: "osdChargedNotify",    t: "bool" },
         { k: "osdBarIntegrated",    t: "bool" },
         { k: "osdMatchBar",         t: "bool" },
+        { k: "osdIsland",           t: "bool" },
+        { k: "osdMediaTrack",       t: "bool" },
         { k: "reduceMotion",        t: "bool" },
         { k: "uiScale",             t: "real", min: 0.8, max: 1.25 },
         { k: "fontSize",            t: "int",  min: 9,  max: 16 },

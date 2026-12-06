@@ -183,10 +183,39 @@ Item {
     readonly property color _hoverTextColor: ((_pillHover.hovered && ShellSettings.barHoverHighlight) || activeFocus)
         ? Theme.mix(textColor, Theme.accent, 0.16) : textColor
 
+    // Micro-interaction: clickable pills get a short accent underline that
+    // grows from the centre while hovered or focused. Status-only pills keep
+    // just the capsule so the bar doesn't imply a click target that isn't one.
+    // Independent of barHoverHighlight: the soft capsule stays opt-in, but a
+    // short underline is cheap feedback on every clickable pill.
+    readonly property bool _underlineOn: (_pillHover.hovered || activeFocus)
+        && (interactive || activeFocusOnTab)
+    Rectangle {
+        id: _pillUnderline
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round((root.height - root.pillH) / 2 + root.pillH - 3)
+        height: 2
+        radius: 1
+        antialiasing: true
+        color: Theme.accent
+        opacity: root._underlineOn ? 0.85 : 0.0
+        width: root._underlineOn ? Math.round(Math.min(root.pillH * 1.05, root.width * 0.7)) : 2
+        Behavior on width {
+            enabled: !ShellSettings.reduceMotion
+            NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic }
+        }
+        Behavior on opacity {
+            enabled: !ShellSettings.reduceMotion
+            NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic }
+        }
+    }
+
     Row {
         id: row
         x: Math.round((parent.width - width) / 2)
         y: Math.round((parent.height - height) / 2)
+            - (((_pillHover.hovered || activeFocus) && !ShellSettings.reduceMotion) ? 1 : 0)
+        Behavior on y { enabled: !ShellSettings.reduceMotion; NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
         spacing: Metrics.pillGap
 
         Item {

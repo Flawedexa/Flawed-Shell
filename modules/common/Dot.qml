@@ -31,8 +31,11 @@ Item {
     Item {
         id: _mark
         anchors.fill: parent
+        transformOrigin: Item.Center
         opacity: root.show ? 1.0 : 0.0
+        scale:   root.show ? 1.0 : 0.62
         Behavior on opacity { enabled: !ShellSettings.reduceMotion; NumberAnimation { duration: Motion.normal } }
+        Behavior on scale   { enabled: !ShellSettings.reduceMotion; NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic } }
 
         Rectangle {
             visible: root._style === "·" || root._style === "•" || root._style === "◦"

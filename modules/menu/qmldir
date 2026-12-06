@@ -31,6 +31,7 @@ DraggableWidgetList 1.0 DraggableWidgetList.qml
 SliderTrack     1.0 SliderTrack.qml
 WallpaperSection 1.0 WallpaperSection.qml
 MediaPopup      1.0 MediaPopup.qml
+WeatherPopup    1.0 WeatherPopup.qml
 LauncherPopup   1.0 LauncherPopup.qml
 ClipboardPopup  1.0 ClipboardPopup.qml
 KeybindCheatsheet 1.0 KeybindCheatsheet.qml

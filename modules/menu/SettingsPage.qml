@@ -959,6 +959,12 @@ PageShell {
                             onChanged: (v) => ShellSettings.panelBlurStrength = v
                         }
                     }
+                    ToggleRow {
+                        glyph: "󰊓"; label: "Hide in fullscreen"
+                        description: "Releases the bar and its reserved space while a fullscreen window is active"
+                        checked: ShellSettings.barAutoHideFullscreen
+                        onToggled: ShellSettings.barAutoHideFullscreen = !ShellSettings.barAutoHideFullscreen
+                    }
                 }
 
                 SectionLabel { label: "FLOATING" }

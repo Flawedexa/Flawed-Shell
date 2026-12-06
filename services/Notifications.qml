@@ -99,6 +99,7 @@ Singleton {
     readonly property bool _fullscreenWatchWanted: ShellSettings.notifFullscreenSilence
         || (ShellSettings.mediaVisualizerPauseFullscreen && ShellSettings.mediaProgress)
         || (ShellSettings.osdEnabled && ShellSettings.osdBarIntegrated)
+        || ShellSettings.barAutoHideFullscreen
     readonly property bool fullscreenActive: _fullscreenActive
     readonly property bool fullscreenSilenced: ShellSettings.notifFullscreenSilence && _fullscreenActive
 

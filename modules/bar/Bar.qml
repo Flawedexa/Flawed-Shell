@@ -49,6 +49,7 @@ PanelWindow {
     // phantom gap where the bar was. The reflow rides the normal windowsMove
     // animation and reverses when the bar returns.
     readonly property bool concealed: bar.pickerActive || OverviewState.active
+        || (ShellSettings.barAutoHideFullscreen && Notifications.fullscreenActive)
 
     // Shared by the edge line and the wrap border so both react to the
     // strength slider identically.

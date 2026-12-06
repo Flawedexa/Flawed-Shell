@@ -13,4 +13,5 @@ TrayWidget    1.0 TrayWidget.qml
 OsdBarWidget  1.0 OsdBarWidget.qml
 LauncherWidget  1.0 LauncherWidget.qml
 NotificationWidget 1.0 NotificationWidget.qml
+WeatherWidget 1.0 WeatherWidget.qml
 StatusActionPill 1.0 StatusActionPill.qml

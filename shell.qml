@@ -164,6 +164,40 @@ ShellRoot {
         surface: Component { MediaPopup { targetScreen: MediaState.triggerScreen ?? root.activeOverlayScreen } }
     }
 
+    PopupLoader {
+        wantOpen: WeatherState.open
+        surface: Component { WeatherPopup { targetScreen: WeatherState.triggerScreen ?? root.activeOverlayScreen } }
+    }
+
+    // IPC: `qs ipc -p ~/.config/Flawed-Shell call weather toggle`
+    IpcHandler {
+        target: "weather"
+
+        function toggle(): void {
+            if (WeatherState.open) { WeatherState.close(); return }
+            const screen = root.activeOverlayScreen
+            WeatherState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function show(): void {
+            if (WeatherState.open) return
+            const screen = root.activeOverlayScreen
+            WeatherState.toggleAt(screen ? screen.width / 2 : 960, screen ?? Monitors.primary)
+        }
+        function hide(): void { WeatherState.close() }
+        function isOpen(): bool { return WeatherState.open }
+        function status(): string {
+            return JSON.stringify({
+                ready: Weather.ready,
+                failed: Weather.failed,
+                city: Weather.city,
+                temp: Weather.tempC,
+                code: Weather.weatherCode,
+                description: Weather.description,
+                hours: Weather.hourlyForecast.length
+            })
+        }
+    }
+
     Shortcut {
         sequence: "Ctrl+Space"
         context: Qt.ApplicationShortcut

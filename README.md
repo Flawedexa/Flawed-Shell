@@ -53,6 +53,8 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 | cheatsheet | Super+/ opens a searchable list of every Hyprland keybind |
 | menu | Escape closes pickers and confirmations first, then the menu; click outside to close |
 | clock | left-click opens the calendar; middle-click cycles seconds/date |
+| weather | shows the current condition and temperature; click for the hourly forecast |
+| fullscreen | the bar releases its strip while a fullscreen window is active and returns when you leave fullscreen |
 | calendar | scroll, arrows, or Left/Right changes month; the header jumps back to today |
 | media | left-click play/pause; middle-click focuses the player; scroll skips tracks |
 | volume | scroll adjusts; left-click mutes |
@@ -65,7 +67,7 @@ Each widget detects its tool at runtime; missing tools hide or trim the widget, 
 
 Clipboard pins are copied into `~/.local/state/flawed-shell/clipboard`, so clearing history or evicting old cliphist entries never drops them.
 
-Wallpaper theming lives in Settings → Theme → Source → Wallpaper. The palette is regenerated from the current image with `matugen` (Balanced/Vivid/Muted moods), cached in `last-theme.json` so a restart paints correctly before the first run, and refreshed automatically when the wallpaper changes. Script it with `qs ipc -p ~/.config/Flawed-Shell call theme refresh` or `call theme palette vivid`.
+Wallpaper theming lives in Settings → Theme → Source → Wallpaper. The palette is regenerated from the current image with `matugen` (Balanced/Vivid/Muted moods), cached in `last-theme.json` so a restart paints correctly before the first run, and refreshed automatically when the wallpaper changes. Script it with `qs ipc -p ~/.config/Flawed-Shell call theme refresh` or `call theme palette vivid`. The weather popup can be scripted the same way with `call weather toggle` (or `show` / `hide`), and `call weather status` reports the last fetch.
 
 ## Resource use
 

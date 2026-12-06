@@ -48,6 +48,8 @@ Singleton {
     property bool   barShowMedia:        true
     property bool   barShowLauncher:     true
     property bool   barShowNotifications: true
+    property bool   barShowWeather:      true
+    property bool   barAutoHideFullscreen: true   // drop the bar out of the way for fullscreen windows
     property string userName:           ""
 
     property bool   osdEnabled:     true
@@ -116,10 +118,10 @@ Singleton {
     property bool   lockShowResources:   true      // lock screen: system resource panel
     property bool   lockShowNotifications: true    // lock screen: notifications dock
 
-    readonly property var _allBarWidgetKeys: ["workspaces", "shellUpdate", "tray", "updates", "network", "volume", "brightness", "battery", "media", "launcher", "notifications", "clock"]
+    readonly property var _allBarWidgetKeys: ["workspaces", "shellUpdate", "tray", "updates", "network", "volume", "brightness", "battery", "media", "launcher", "notifications", "weather", "clock"]
 
     property string barWidgetOrderLeft:  "workspaces"
-    property string barWidgetOrderRight: "launcher,notifications,shellUpdate,tray,updates,network,volume,brightness,battery,media,clock"
+    property string barWidgetOrderRight: "launcher,notifications,shellUpdate,tray,updates,network,volume,brightness,battery,media,weather,clock"
 
     // self-healing: unknown/duplicate tokens dropped, and any key missing from both lists falls back to its default zone so a widget can't vanish
     readonly property var _zoneKeys: {
@@ -142,7 +144,12 @@ Singleton {
         for (let i = 0; i < all.length; i++) {
             const k = all[i]
             if (seen[k]) continue
-            if (k === "workspaces") left.push(k); else right.push(k)
+            if (k === "workspaces") left.push(k)
+            // New widgets whose saved order predates them land in their
+            // canonical spot: weather sits just before the clock, not past it.
+            else if (k === "weather" && right.indexOf("clock") >= 0)
+                right.splice(right.indexOf("clock"), 0, k)
+            else right.push(k)
         }
         return { left: left, right: right }
     }
@@ -201,6 +208,7 @@ Singleton {
         media:       { glyph: "󰝚", label: "Media",           group: "media",  setting: "barShowMedia" },
         launcher:    { glyph: "󰀻", label: "App launcher",    group: "shell",  setting: "barShowLauncher" },
         notifications: { glyph: "󰂜", label: "Notifications",  group: "shell",  setting: "barShowNotifications" },
+        weather:     { glyph: "󰖐", label: "Weather",         group: "status", setting: "barShowWeather" },
         clock:       { glyph: "󰅐", label: "Clock",           group: "clock",  setting: "barShowClock" }
     })
 
@@ -268,6 +276,8 @@ Singleton {
         { k: "barShowMedia",        t: "bool" },
         { k: "barShowLauncher",     t: "bool" },
         { k: "barShowNotifications", t: "bool" },
+        { k: "barShowWeather",      t: "bool" },
+        { k: "barAutoHideFullscreen", t: "bool" },
         { k: "osdEnabled",          t: "bool" },
         { k: "osdTimeout",          t: "int",  min: 500,  max: 10000 },
         { k: "osdKindFilter",       t: "enum", vals: ["both", "volume", "brightness"] },

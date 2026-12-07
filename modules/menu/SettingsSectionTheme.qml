@@ -24,6 +24,7 @@ Column {
 
     property bool _showNeutralContent: false
     property bool _showMatuContent:    false
+    property bool _showThemeOptions:   false
     Component.onCompleted: {
         root._showNeutralContent = ShellSettings.neutralTheme
         root._showMatuContent    = !ShellSettings.neutralTheme
@@ -368,25 +369,50 @@ Column {
 
     SettingsCard {
         visible: SystemTools.ready && SystemTools.hasMatugen
-        ToggleRow {
-            glyph: "󰔎"; label: "Generate theme"
-            description: "Rebuild the palette automatically when the wallpaper changes"
-            checked: ShellSettings.matugenAuto
-            onToggled: ShellSettings.matugenAuto = !ShellSettings.matugenAuto
+
+        // The three palette-applying switches are a set, so collapse them under
+        // one row: the Theme page stays short and the header still says which
+        // ones are on.
+        ControlRow {
+            glyph: "󰔎"
+            title: "Theme options"
+            status: {
+                const on = []
+                if (ShellSettings.matugenAuto) on.push("Palette")
+                if (ShellSettings.hyprBorderSync) on.push("Borders")
+                if (ShellSettings.themeSystemApps) on.push("Apps")
+                return on.length > 0 ? on.join(" · ") : "All off"
+            }
+            active: ShellSettings.matugenAuto || ShellSettings.hyprBorderSync || ShellSettings.themeSystemApps
+            expandable: true
+            expanded: root._showThemeOptions
+            onActivated: root._showThemeOptions = !root._showThemeOptions
+            onExpandToggled: root._showThemeOptions = !root._showThemeOptions
         }
-        ToggleRow {
-            glyph: "󰖯"; label: "Tint window borders"
-            description: "Hyprland's active window border follows the generated accent"
-            enabled: SystemTools.hasHyprctl
-            checked: ShellSettings.hyprBorderSync
-            onToggled: ShellSettings.hyprBorderSync = !ShellSettings.hyprBorderSync
-            dependsNote: SystemTools.hasHyprctl ? "" : "Hyprland only"
-        }
-        ToggleRow {
-            glyph: "󰏘"; label: "Theme apps"
-            description: "Write Hyprland, foot, GTK and Qt colours from the same palette"
-            checked: ShellSettings.themeSystemApps
-            onToggled: ShellSettings.themeSystemApps = !ShellSettings.themeSystemApps
+
+        CollapsibleSection {
+            expanded: root._showThemeOptions
+
+            ToggleRow {
+                glyph: "󰔎"; label: "Generate theme"
+                description: "Rebuild the palette automatically when the wallpaper changes"
+                checked: ShellSettings.matugenAuto
+                onToggled: ShellSettings.matugenAuto = !ShellSettings.matugenAuto
+            }
+            ToggleRow {
+                glyph: "󰖯"; label: "Tint window borders"
+                description: "Hyprland's active window border follows the generated accent"
+                enabled: SystemTools.hasHyprctl
+                checked: ShellSettings.hyprBorderSync
+                onToggled: ShellSettings.hyprBorderSync = !ShellSettings.hyprBorderSync
+                dependsNote: SystemTools.hasHyprctl ? "" : "Hyprland only"
+            }
+            ToggleRow {
+                glyph: "󰏘"; label: "Theme apps"
+                description: "Write Hyprland, foot, GTK and Qt colours from the same palette"
+                checked: ShellSettings.themeSystemApps
+                onToggled: ShellSettings.themeSystemApps = !ShellSettings.themeSystemApps
+            }
         }
     }
 

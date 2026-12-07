@@ -72,7 +72,7 @@ Singleton {
         if (!ShellSettings.themeSystemApps) return
         if (_apps.running) { root._appsPending = json; return }
         const args = ["python3", root._configDir + "/scripts/apply-theme.py", "--json", "env"]
-        if (!Notifications.fullscreenActive) args.push("--reload")
+        if (!SessionState.fullscreenActive) args.push("--reload")
         _apps.environment = { "FLAWED_THEME_JSON": json }
         _apps.exec(args)
     }
@@ -85,7 +85,7 @@ Singleton {
         if (_apps.running) { root._clearPending = true; return }
         root._appsPending = ""
         const args = ["python3", root._configDir + "/scripts/apply-theme.py", "--clear"]
-        if (!Notifications.fullscreenActive) args.push("--reload")
+        if (!SessionState.fullscreenActive) args.push("--reload")
         _apps.exec(args)
     }
 

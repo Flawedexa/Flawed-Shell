@@ -23,7 +23,7 @@ Singleton {
     // The bar-integrated OSD has no visible surface while the overview or a
     // fullscreen window covers the bar; display layers hand off to the
     // floating pill so volume/brightness feedback never silently vanishes.
-    readonly property bool barConcealed: OverviewState.active || Notifications.fullscreenActive
+    readonly property bool barConcealed: OverviewState.active || SessionState.fullscreenActive
     property alias entries: _entries
     readonly property int activeCount: _entries.count
     // Bumped on every model mutation so the island can size itself from the
@@ -237,7 +237,7 @@ Singleton {
         if (!ShellSettings.osdEnabled) return
         // the menu's quick sliders already show these levels live; a
         // simultaneous OSD is double feedback
-        if (MenuState.open) return
+        if (SessionState.menuOpen) return
         if (ShellSettings.osdKindFilter === "volume"     && kind !== "volume")     return
         if (ShellSettings.osdKindFilter === "brightness" && kind !== "brightness") return
 
@@ -262,10 +262,10 @@ Singleton {
     // two-line block instead of one long "Title · Artist" string.
     function showMedia(title: string, artist: string): void {
         if (!_armed || !ShellSettings.osdEnabled) return
-        if (MenuState.open) return
+        if (SessionState.menuOpen) return
         if (ShellSettings.osdKindFilter === "volume" || ShellSettings.osdKindFilter === "brightness") return
         // A track change shouldn't interrupt a fullscreen window.
-        if (Notifications.fullscreenActive) return
+        if (SessionState.fullscreenActive) return
         root.fillColor = Theme.accent
         _applyValues("media", "󰝚", 1.0, title, false, Theme.accent, artist)
     }
@@ -427,9 +427,9 @@ Singleton {
     // Entering fullscreen hides a media card that was already on screen; new
     // track changes are suppressed in showMedia().
     Connections {
-        target: Notifications
+        target: SessionState
         function onFullscreenActiveChanged() {
-            if (Notifications.fullscreenActive) root.dismiss("media")
+            if (SessionState.fullscreenActive) root.dismiss("media")
         }
     }
 
@@ -496,8 +496,10 @@ Singleton {
                 barIntegrated: ShellSettings.osdBarIntegrated,
                 mediaTrack: ShellSettings.osdMediaTrack,
                 compact: ShellSettings.osdMediaCompact,
-                fullscreen: Notifications.fullscreenActive,
-                menu: MenuState.open,
+                fullscreen: SessionState.fullscreenActive,
+                menu: SessionState.menuOpen,
+                mediaActive: SessionState.mediaActive,
+                mediaPlaying: SessionState.mediaPlaying,
                 entries: items
             })
         }

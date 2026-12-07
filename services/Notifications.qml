@@ -3,8 +3,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Singleton {
@@ -96,70 +94,11 @@ Singleton {
 
     onDndChanged: { if (!dnd && missedCount !== 0) missedCount = 0 }
 
-    property bool _fullscreenActive: false
-    readonly property bool _fullscreenWatchWanted: ShellSettings.notifFullscreenSilence
-        || (ShellSettings.mediaVisualizerPauseFullscreen && ShellSettings.mediaProgress)
-        || ShellSettings.osdEnabled
-        || ShellSettings.barAutoHideFullscreen
-    readonly property bool fullscreenActive: _fullscreenActive
-    readonly property bool fullscreenSilenced: ShellSettings.notifFullscreenSilence && _fullscreenActive
+    // Fullscreen tracking lives in SessionState so the bar, OSD, cava and the
+    // notification server all share one watcher and one answer.
+    readonly property bool fullscreenSilenced:
+        ShellSettings.notifFullscreenSilence && SessionState.fullscreenActive
 
-    Connections {
-        target: Hyprland
-        enabled: root._fullscreenWatchWanted
-        function onRawEvent(event) {
-            const n = event.name
-            if (n === "fullscreen" || n === "activewindow" || n === "workspace"
-                || n === "focusedmon" || n === "closewindow")
-                _fsRefresh.restart()
-        }
-    }
-    Timer {
-        id: _fsRefresh
-        interval: 100
-        onTriggered: {
-            // refreshToplevels() is asynchronous, so reading lastIpcObject in
-            // the same tick sees the previous window and leaves this one event
-            // behind. Ask hyprctl directly when it is available.
-            if (SystemTools.ready && SystemTools.hasHyprctl) {
-                if (!_fsProc.running)
-                    _fsProc.exec(["hyprctl", "activewindow", "-j"])
-            } else {
-                Hyprland.refreshToplevels()
-                const o = Hyprland.activeToplevel ? Hyprland.activeToplevel.lastIpcObject : null
-                root._fullscreenActive = !!(o && o.fullscreen)
-            }
-        }
-    }
-    Process {
-        id: _fsProc
-        stdout: StdioCollector { id: _fsOut }
-        onExited: (code) => {
-            if (code !== 0) return
-            try {
-                const o = JSON.parse(_fsOut.text || "{}")
-                root._fullscreenActive = !!(o && o.fullscreen)
-            } catch (e) {
-                // keep the last known state
-            }
-        }
-    }
-    Connections {
-        target: SystemTools
-        function onReadyChanged() {
-            // The startup probe may have run before hyprctl was detected.
-            if (SystemTools.ready && root._fullscreenWatchWanted)
-                _fsRefresh.restart()
-        }
-    }
-    on_FullscreenWatchWantedChanged: {
-        if (_fullscreenWatchWanted) {
-            _fsRefresh.restart()
-        } else {
-            _fsRefresh.stop()
-            _fullscreenActive = false
-        }
-    }
     function toggleDnd(): void { dnd = !dnd }
     function markSeen(id: int): void {
         root._ensurePersistentState()
@@ -325,7 +264,6 @@ Singleton {
         }
         if (seenChanged) root._seen = nextSeen
         if (timesChanged) root._times = nextTimes
-        if (root._fullscreenWatchWanted) _fsRefresh.restart()
     }
 
     NotificationServer {

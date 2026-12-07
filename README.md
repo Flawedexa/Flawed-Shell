@@ -73,6 +73,8 @@ With **Theme apps** on, the same palette is written to Hyprland's scheme cache, 
 
 The floating OSD island sizes itself to its contents and can show a compact now-playing card (cover + title only) via Settings → Notifications → OSD → **Compact track card**. Track-change cards are suppressed while a fullscreen window is focused; volume and brightness still show. `call osd status` reports the live island state, and `call osd testMedia` exercises the media row without a player.
 
+Fullscreen, menu-open and active-player state is owned by `services/SessionState.qml`. The bar, OSD, notification server, wallpaper reload and cava all read that one watcher instead of probing Hyprland or MPRIS separately, so they agree on what the session is doing.
+
 ## Resource use
 
 Idle sits around 0.8% CPU and ~100 MB PSS (RSS reads higher because it counts shared Qt/graphics mappings in full). The cava visualizer is the main optional cost and runs only while media is playing. Measure your own session with `bash scripts/bench.sh 10`.

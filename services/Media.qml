@@ -40,7 +40,11 @@ Singleton {
 
     onAvailableChanged: { _syncShown(); _syncStableArt() }
     onPlayingChanged:   { _syncShown(); _reanchor() }
-    Component.onCompleted: { _syncShown(); _reanchor(); if (artUrl.length > 0) stableArtUrl = artUrl }
+    Component.onCompleted: {
+        _syncShown(); _reanchor()
+        if (artUrl.length > 0) stableArtUrl = artUrl
+        SessionState.activePlayer = player
+    }
 
     Timer { id: _pauseTimer; interval: 5000;  onTriggered: _hideTimer.start() }
     Timer { id: _hideTimer;  interval: 10000; onTriggered: root.shown = false  }
@@ -100,7 +104,7 @@ Singleton {
         onTriggered: root._recompute()
     }
 
-    onPlayerChanged: _reanchor()
+    onPlayerChanged: { _reanchor(); SessionState.activePlayer = player }
     readonly property string artist: player ? player.trackArtist : ""
     readonly property string title: player ? player.trackTitle : ""
     readonly property string identity: player ? player.identity : ""
@@ -262,10 +266,10 @@ Singleton {
     property bool _fsBlocked: false
     readonly property bool _fullscreenPauseWanted: ShellSettings.mediaVisualizerPauseFullscreen && ShellSettings.mediaProgress
     Connections {
-        target: Notifications
+        target: SessionState
         enabled: root._fullscreenPauseWanted
         function onFullscreenActiveChanged() {
-            if (Notifications.fullscreenActive) _fsBlockTimer.restart()
+            if (SessionState.fullscreenActive) _fsBlockTimer.restart()
             else { _fsBlockTimer.stop(); root._fsBlocked = false }
         }
     }
@@ -274,7 +278,7 @@ Singleton {
         if (!root._fullscreenPauseWanted) {
             _fsBlockTimer.stop()
             root._fsBlocked = false
-        } else if (Notifications.fullscreenActive) {
+        } else if (SessionState.fullscreenActive) {
             _fsBlockTimer.restart()
         }
     }

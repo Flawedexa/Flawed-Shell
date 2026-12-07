@@ -68,6 +68,9 @@ Singleton {
         if (playing) p += (Date.now() - root._anchorMs) / 1000
         positionNow = root.length > 0 ? Math.max(0, Math.min(root.length, p)) : Math.max(0, p)
     }
+    // Transient surfaces (the OSD island) keep the playhead drifting without
+    // a Media <-> OsdBarState dependency; they own their own ticker.
+    function tickPosition(): void { root._recompute() }
     function seekToRatio(r: real): void {
         if (!player || !canSeek || length <= 0) return
         const target = Math.max(0, Math.min(1, r)) * length

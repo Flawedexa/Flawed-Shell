@@ -130,7 +130,7 @@ Singleton {
         showing = true
     }
 
-    function _upsertEntry(kind: string, icon: string, value: real, label: string, muted: bool, fillColor: color): bool {
+    function _upsertEntry(kind: string, icon: string, value: real, label: string, muted: bool, fillColor: color, detail: string): bool {
         const sig = _sig(kind, value, muted)
         const idx = _entryIndex(kind)
         const serial = ++_serial
@@ -139,6 +139,7 @@ Singleton {
             icon: icon,
             value: value,
             label: label,
+            detail: detail,
             muted: muted,
             fillColor: fillColor,
             hasBar: _hasBarKind(kind),
@@ -189,13 +190,13 @@ Singleton {
         _syncPrimary()
     }
 
-    function _applyValues(kind: string, icon: string, value: real, label: string, muted: bool, color: color): void {
+    function _applyValues(kind: string, icon: string, value: real, label: string, muted: bool, color: color, detail: string): void {
         const idx = _entryIndex(kind)
         const live = idx >= 0 && !_entries.get(idx).closing
         // Within the commit-close window with no live entry of this kind, the
         // event is a trailing echo of the value we just dismissed — drop it.
         if (!live && (_commitClose[kind] || 0) > Date.now()) return
-        if (!_upsertEntry(kind, icon, value, label, muted, color)) return
+        if (!_upsertEntry(kind, icon, value, label, muted, color, detail)) return
         // A single deliberate step gets tactile feedback. A scroll burst is
         // already visible in the level change and must not keep a transform
         // animation alive on slower GPUs.
@@ -215,13 +216,32 @@ Singleton {
         if (ShellSettings.osdKindFilter === "brightness" && kind !== "brightness") return
 
         root.fillColor = Theme.accent
-        _applyValues(kind, icon, value, label, muted, Theme.accent)
+        _applyValues(kind, icon, value, label, muted, Theme.accent, "")
     }
 
     function showAlert(kind: string, icon: string, value: real, label: string, fillColor: color): void {
         if (!_armed || !ShellSettings.osdEnabled) return
         root.fillColor = fillColor
-        _applyValues(kind, icon, value, label, false, fillColor)
+        _applyValues(kind, icon, value, label, false, fillColor, "")
+    }
+
+    // Drop a kind immediately (used when a fullscreen game starts so a track
+    // card that was already on screen doesn't linger over it).
+    function dismiss(kind: string): void {
+        const idx = _entryIndex(kind)
+        if (idx >= 0) _closeEntry(idx)
+    }
+
+    // Media rows keep title and artist separate so the island can render a
+    // two-line block instead of one long "Title · Artist" string.
+    function showMedia(title: string, artist: string): void {
+        if (!_armed || !ShellSettings.osdEnabled) return
+        if (MenuState.open) return
+        if (ShellSettings.osdKindFilter === "volume" || ShellSettings.osdKindFilter === "brightness") return
+        // A track change shouldn't interrupt a fullscreen window.
+        if (Notifications.fullscreenActive) return
+        root.fillColor = Theme.accent
+        _applyValues("media", "󰝚", 1.0, title, false, Theme.accent, artist)
     }
 
     function _nextDeadline(): real {
@@ -377,11 +397,38 @@ Singleton {
         }
     }
 
+    // Entering fullscreen hides a media card that was already on screen; new
+    // track changes are suppressed in showMedia().
+    Connections {
+        target: Notifications
+        function onFullscreenActiveChanged() {
+            if (Notifications.fullscreenActive) root.dismiss("media")
+        }
+    }
+
     // Track changes feed the island. Prime on the first title after startup so
     // the track already playing when the shell loads doesn't pop an OSD; only
-    // a real later change (or the next track) does.
-    property string _lastMediaTitle: ""
+    // a real later change (or the next track) does. A short debounce collapses
+    // rapid skips into one card for the track the user lands on, instead of
+    // flashing through every intermediate title. Suppressed in fullscreen.
+    property string _lastTrackKey: ""
     property bool   _mediaPrimed: false
+    function _trackKey(): string {
+        return (Media.title || "") + "\u0001" + (Media.artist || "")
+    }
+    Timer {
+        id: _trackDebounce
+        interval: 280
+        repeat: false
+        onTriggered: {
+            if (!root._armed || !ShellSettings.osdMediaTrack) return
+            if (!Media.playing || Media.title.length === 0) return
+            const key = root._trackKey()
+            if (key === root._lastTrackKey) return
+            root._lastTrackKey = key
+            root.showMedia(Media.title, Media.artist)
+        }
+    }
     Connections {
         target: Media
         function onTitleChanged() {
@@ -389,15 +436,13 @@ Singleton {
             if (t.length === 0) return
             if (!root._mediaPrimed) {
                 root._mediaPrimed = true
-                root._lastMediaTitle = t
+                root._lastTrackKey = root._trackKey()
                 return
             }
-            if (t === root._lastMediaTitle) return
-            root._lastMediaTitle = t
-            if (!root._armed || !ShellSettings.osdMediaTrack) return
-            if (!Media.playing || Media.artist.length === 0 && Media.title.length === 0) return
-            const label = Media.artist.length > 0 ? Media.title + " · " + Media.artist : Media.title
-            root.showAlert("media", "󰝚", 1.0, label, Theme.accent)
+            _trackDebounce.restart()
+        }
+        function onArtistChanged() {
+            if (root._mediaPrimed) _trackDebounce.restart()
         }
     }
 }

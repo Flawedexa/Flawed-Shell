@@ -15,6 +15,7 @@ Item {
 
     readonly property bool _bottom: ShellSettings.barPosition === "bottom"
     readonly property int  _rowH:  30
+    readonly property int  _mediaRowH: 46
     readonly property int  _padX:  16
     readonly property int  _padY:  10
     readonly property int  _gap:   6
@@ -106,6 +107,7 @@ Item {
                 required property string kind
                 required property string icon
                 required property string label
+                required property string detail
                 required property bool muted
                 required property bool hasBar
                 required property real clamped
@@ -114,14 +116,20 @@ Item {
                 required property var barColor
 
                 readonly property bool _isMedia: _row.kind === "media"
-                readonly property bool _artReady: _art.status === Image.Ready
 
                 width:  _col.width
-                height: _row.closing ? 0 : root._rowH
+                height: _row.closing ? 0 : (_row._isMedia ? root._mediaRowH : root._rowH)
                 visible: !_row.closing
                 clip: true
 
-                Behavior on y { enabled: !ShellSettings.reduceMotion; NumberAnimation { duration: Motion.ms(150); easing.type: Easing.OutCubic } }
+                // The island isn't part of Media.positionVisible, so keep the
+                // playhead drifting while the media row is on screen.
+                Timer {
+                    interval: 500
+                    repeat: true
+                    running: _row._isMedia && !_row.closing && Media.playing && Media.hasPosition
+                    onTriggered: Media.tickPosition()
+                }
 
                 Row {
                     id: _line
@@ -130,34 +138,53 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 10
 
-                    // ── Leading glyph or album art ──────────────────────
+                    // ── Leading glyph, or a larger cover for media ───────
                     Item {
-                        width: 20
-                        height: 20
-
-                        Image {
-                            id: _art
-                            anchors.fill: parent
-                            visible: _row._isMedia && status === Image.Ready
-                            source: _row._isMedia ? Media.stableArtUrl : ""
-                            sourceSize.width: 40
-                            sourceSize.height: 40
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            smooth: true
-                        }
+                        width:  _row._isMedia ? 38 : 20
+                        height: width
 
                         Rectangle {
+                            id: _artTile
                             anchors.fill: parent
-                            visible: _row._isMedia && !_row._artReady
-                            radius: 5
+                            visible: _row._isMedia
+                            radius: 8
                             antialiasing: true
                             color: Theme.menuControl
+                            border.width: 1
+                            border.color: Theme.withAlpha(Theme.accent, 0.28)
+
+                            Image {
+                                id: _art
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                visible: status === Image.Ready
+                                source: _row._isMedia ? Media.stableArtUrl : ""
+                                sourceSize.width: 76
+                                sourceSize.height: 76
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                smooth: true
+                                opacity: status === Image.Ready ? 1 : 0
+                                Behavior on opacity {
+                                    enabled: !ShellSettings.reduceMotion
+                                    NumberAnimation { duration: Motion.fast; easing.type: Easing.OutCubic }
+                                }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: _art.status !== Image.Ready
+                                text: _row.icon
+                                color: Theme.withAlpha(Theme.accent, 0.85)
+                                font.family: Settings.font
+                                font.pixelSize: Settings.fontSize + 5
+                                renderType: Text.NativeRendering
+                            }
                         }
 
                         Text {
                             anchors.centerIn: parent
-                            visible: !_row._isMedia || !_row._artReady
+                            visible: !_row._isMedia
                             text: _row.icon
                             color: _row.hasBar ? Theme.text : _row.fillColor
                             font.family: Settings.font
@@ -220,10 +247,10 @@ Item {
                         renderType: Text.NativeRendering
                     }
 
-                    // ── Alert / media copy ──────────────────────────────
+                    // ── Alert copy ─────────────────────────────────────
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: !_row.hasBar
+                        visible: !_row.hasBar && !_row._isMedia
                         width: Math.max(0, _line.width - 30)
                         text: _row.label
                         textFormat: Text.PlainText
@@ -234,18 +261,66 @@ Item {
                         font.weight: Font.Medium
                         renderType: Text.NativeRendering
                     }
-                }
 
-                // Media progress trace along the row's bottom edge.
-                Rectangle {
-                    visible: _row._isMedia && Media.hasPosition
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    width: Math.max(0, parent.width * Media.positionRatio)
-                    height: 1.5
-                    radius: height / 2
-                    antialiasing: true
-                    color: Theme.withAlpha(Theme.accent, 0.85)
+                    // ── Now playing: title, artist, progress ───────────
+                    Column {
+                        id: _mediaCol
+                        visible: _row._isMedia
+                        width: Math.max(0, _line.width - 38 - 10)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 1
+
+                        Text {
+                            width: parent.width
+                            text: _row.label
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: Theme.mix(Theme.text, Theme.accent, 0.10)
+                            font.family: Settings.font
+                            font.pixelSize: Settings.fontSize
+                            font.weight: Font.DemiBold
+                            renderType: Text.NativeRendering
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: _row.detail.length > 0
+                                ? _row.detail
+                                : (Media.playing ? "Now playing" : "Paused")
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: Theme.withAlpha(Theme.subtext, 0.86)
+                            font.family: Settings.font
+                            font.pixelSize: Settings.fontSize - 2
+                            renderType: Text.NativeRendering
+                        }
+
+                        Item {
+                            width: parent.width
+                            height: visible ? 2 : 0
+                            visible: Media.hasPosition
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: height / 2
+                                antialiasing: true
+                                color: Theme.withAlpha(Theme.text, 0.16)
+                            }
+
+                            Rectangle {
+                                width: Math.max(0, parent.width * Media.positionRatio)
+                                height: parent.height
+                                radius: height / 2
+                                antialiasing: true
+                                color: Theme.withAlpha(Theme.accent, 0.9)
+
+                                Behavior on width {
+                                    enabled: !ShellSettings.reduceMotion
+                                    NumberAnimation { duration: Motion.ms(450); easing.type: Easing.Linear }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

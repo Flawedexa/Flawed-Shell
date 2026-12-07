@@ -36,6 +36,7 @@ singleton WeatherState  1.0 WeatherState.qml
 singleton SystemAlerts  1.0 SystemAlerts.qml
 singleton MatugenColors 1.0 MatugenColors.qml
 singleton WallpaperTheme 1.0 WallpaperTheme.qml
+singleton HyprTheme 1.0 HyprTheme.qml
 singleton MediaState   1.0 MediaState.qml
 singleton LauncherState 1.0 LauncherState.qml
 singleton NotificationPopupState 1.0 NotificationPopupState.qml

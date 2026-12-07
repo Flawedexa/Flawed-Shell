@@ -24,6 +24,7 @@ Singleton {
     property string baseTone:            "charcoal"
     property string customBase:          "#0a0b10"
     property bool   matugenAuto:         false
+    property bool   hyprBorderSync:      true    // tint Hyprland window borders with the generated accent
     property string wallpaperDir:        "~/Pictures/Wallpapers"
     property string wallpaperCurrent:    ""
     property bool   networkTrafficStats: false
@@ -254,6 +255,7 @@ Singleton {
         { k: "baseTone",            t: "enum", vals: ["black", "auto", "white", "custom"] },
         { k: "customBase",          t: "re",   re: /^#[0-9a-fA-F]{6}$/ },
         { k: "matugenAuto",         t: "bool" },
+        { k: "hyprBorderSync",      t: "bool" },
         { k: "wallpaperDir",        t: "str" },
         { k: "wallpaperCurrent",    t: "str" },
         { k: "networkTrafficStats", t: "bool" },

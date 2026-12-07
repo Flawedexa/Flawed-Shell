@@ -696,6 +696,14 @@ PageShell {
                         checked: ShellSettings.matugenAuto
                         onToggled: ShellSettings.matugenAuto = !ShellSettings.matugenAuto
                     }
+                    ToggleRow {
+                        glyph: "󰖯"; label: "Tint window borders"
+                        description: "Hyprland's active window border follows the generated accent"
+                        enabled: SystemTools.hasHyprctl
+                        checked: ShellSettings.hyprBorderSync
+                        onToggled: ShellSettings.hyprBorderSync = !ShellSettings.hyprBorderSync
+                        dependsNote: SystemTools.hasHyprctl ? "" : "Hyprland only"
+                    }
                 }
 
                 // neutral off: shell themes from matugen; show the live palette as proof (bundled fallback tones if matugen's absent, called out as not)

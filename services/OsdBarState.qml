@@ -35,9 +35,11 @@ Singleton {
     }
     readonly property bool hasBarEntry: {
         root.revision
+        // Include closing entries: the island keeps its width while the last
+        // row fades out, then resizes once the model drops it.
         for (let i = 0; i < _entries.count; i++) {
             const e = _entries.get(i)
-            if (!e.closing && _hasBarKind(e.kind)) return true
+            if (_hasBarKind(e.kind)) return true
         }
         return false
     }
@@ -88,8 +90,12 @@ Singleton {
     readonly property int _removeDelay: Motion.ms(170) + 70
     readonly property int _commitCloseWindow: Motion.ms(220) + 80
 
-    function _sig(kind: string, value: real, muted: bool): string {
-        return kind + ":" + Math.round(value * 100) + (muted ? ":m" : "")
+    function _sig(kind: string, value: real, muted: bool, label: string, detail: string): string {
+        const base = kind + ":" + Math.round(value * 100) + (muted ? ":m" : "")
+        // Media always carries value 1.0, so fold the track identity in.
+        // Otherwise a genuinely new song during the close window looks like a
+        // duplicate echo of the one that just timed out and gets dropped.
+        return kind === "media" ? base + ":" + label + "\u0001" + detail : base
     }
 
     function _hasBarKind(kind: string): bool {
@@ -148,7 +154,7 @@ Singleton {
     }
 
     function _upsertEntry(kind: string, icon: string, value: real, label: string, muted: bool, fillColor: color, detail: string): bool {
-        const sig = _sig(kind, value, muted)
+        const sig = _sig(kind, value, muted, label, detail)
         const idx = _entryIndex(kind)
         const serial = ++_serial
         const data = {
@@ -213,7 +219,9 @@ Singleton {
         const live = idx >= 0 && !_entries.get(idx).closing
         // Within the commit-close window with no live entry of this kind, the
         // event is a trailing echo of the value we just dismissed — drop it.
-        if (!live && (_commitClose[kind] || 0) > Date.now()) return
+        // Media is exempt: its sig already encodes the track, so only a real
+        // new song can differ from the closing one.
+        if (!live && kind !== "media" && (_commitClose[kind] || 0) > Date.now()) return
         if (!_upsertEntry(kind, icon, value, label, muted, color, detail)) return
         // A single deliberate step gets tactile feedback. A scroll burst is
         // already visible in the level change and must not keep a transform

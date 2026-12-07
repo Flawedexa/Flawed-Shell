@@ -33,7 +33,11 @@ Item {
     implicitWidth:  root._w
     implicitHeight: _col.implicitHeight + root._padY * 2
     visible:        root.active && root._op > 0.001
-    state:          root.active && OsdBarState.activeCount > 0 ? "visible" : "hidden"
+    opacity:        root._op
+    // Follow the live entries, not the model count: when the last entry starts
+    // closing the surface fades out with its content still drawn instead of
+    // sitting there empty until the entry is removed a beat later.
+    state:          root.active && OsdBarState.showing ? "visible" : "hidden"
 
     Behavior on implicitHeight {
         enabled: !ShellSettings.reduceMotion
@@ -127,8 +131,12 @@ Item {
                 readonly property bool _isMedia: _row.kind === "media"
 
                 width:  _col.width
-                height: _row.closing ? 0 : (_row._isMedia ? root._mediaRowH : root._rowH)
-                visible: !_row.closing
+                // While another entry keeps the island up, a closing row
+                // collapses as before. If it is the last one, hold its size so
+                // the fade-out shows the card rather than a blank capsule.
+                readonly property bool _hold: _row.closing && !OsdBarState.showing
+                height: _row.closing && !_row._hold ? 0 : (_row._isMedia ? root._mediaRowH : root._rowH)
+                visible: !_row.closing || _row._hold
                 clip: true
 
                 // The island isn't part of Media.positionVisible, so keep the

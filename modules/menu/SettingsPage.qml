@@ -704,6 +704,12 @@ PageShell {
                         onToggled: ShellSettings.hyprBorderSync = !ShellSettings.hyprBorderSync
                         dependsNote: SystemTools.hasHyprctl ? "" : "Hyprland only"
                     }
+                    ToggleRow {
+                        glyph: "󰏘"; label: "Theme apps"
+                        description: "Write Hyprland, foot, GTK and Qt colours from the same palette"
+                        checked: ShellSettings.themeSystemApps
+                        onToggled: ShellSettings.themeSystemApps = !ShellSettings.themeSystemApps
+                    }
                 }
 
                 // neutral off: shell themes from matugen; show the live palette as proof (bundled fallback tones if matugen's absent, called out as not)
@@ -1541,6 +1547,13 @@ PageShell {
                         enabled: ShellSettings.osdEnabled && ShellSettings.osdIsland && !ShellSettings.osdBarIntegrated
                         checked: ShellSettings.osdMediaTrack
                         onToggled: ShellSettings.osdMediaTrack = !ShellSettings.osdMediaTrack
+                    }
+                    ToggleRow {
+                        glyph: "󰋩"; label: "Compact track card"
+                        description: "Cover and title only; hide the artist and progress line"
+                        enabled: ShellSettings.osdEnabled && ShellSettings.osdIsland && !ShellSettings.osdBarIntegrated
+                        checked: ShellSettings.osdMediaCompact
+                        onToggled: ShellSettings.osdMediaCompact = !ShellSettings.osdMediaCompact
                     }
                     ToggleRow {
                         glyph: "󰖲"; label: "Match bar shape"

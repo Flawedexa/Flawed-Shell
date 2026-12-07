@@ -134,6 +134,25 @@ Item {
                     }
                 }
 
+                ToggleRow {
+                    glyph: "󰎁"; label: "Rotate wallpapers"
+                    description: "Switch to the next image in the folder on a schedule"
+                    checked: ShellSettings.wallpaperRotate
+                    onToggled: ShellSettings.wallpaperRotate = !ShellSettings.wallpaperRotate
+                }
+                ChoiceChipRow {
+                    glyph: "󰔚"; label: "Every"
+                    visible: ShellSettings.wallpaperRotate
+                    currentValue: ShellSettings.wallpaperRotateInterval
+                    model: [
+                        { value: "30m", label: "30m" },
+                        { value: "1h",  label: "1h"  },
+                        { value: "6h",  label: "6h"  },
+                        { value: "24h", label: "24h" }
+                    ]
+                    onChosen: (v) => ShellSettings.wallpaperRotateInterval = v
+                }
+
                 Item {
                     id: _carousel
                     width: parent.width

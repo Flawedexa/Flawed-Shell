@@ -61,6 +61,33 @@ Singleton {
         root.request(ShellSettings.wallpaperCurrent, true)
     }
 
+    // Reuse the palette we just generated for the non-shell surfaces instead of
+    // running matugen a second time. The applier receives the JSON through its
+    // environment and is allowed to reload Hyprland so the scheme cache takes
+    // effect immediately; a fullscreen game is left alone and picks it up on
+    // the next change.
+    property string _appsPending: ""
+    property bool   _clearPending: false
+    function _applyApps(json: string): void {
+        if (!ShellSettings.themeSystemApps) return
+        if (_apps.running) { root._appsPending = json; return }
+        const args = ["python3", root._configDir + "/scripts/apply-theme.py", "--json", "env"]
+        if (!Notifications.fullscreenActive) args.push("--reload")
+        _apps.environment = { "FLAWED_THEME_JSON": json }
+        _apps.exec(args)
+    }
+
+    // Turning "Theme apps" off removes the generated Hyprland scheme cache so
+    // the static scheme/current.lua wins again at the next login (and now, when
+    // no fullscreen window is in the way).
+    function _clearApps(): void {
+        if (_apps.running) { root._clearPending = true; return }
+        root._appsPending = ""
+        const args = ["python3", root._configDir + "/scripts/apply-theme.py", "--clear"]
+        if (!Notifications.fullscreenActive) args.push("--reload")
+        _apps.exec(args)
+    }
+
     function _flush(): void {
         if (!root._want) return
         if (_proc.running) return
@@ -117,7 +144,27 @@ Singleton {
             root.lastPath = _proc._path
             root.generation++
             _cache.setText(json + "\n")
+            root._applyApps(json)
             root._flush()
+        }
+    }
+
+    Process {
+        id: _apps
+        stderr: StdioCollector { id: _appsErr }
+        onExited: (code) => {
+            if (code !== 0)
+                root.lastError = (_appsErr.text || "theme applier failed").trim()
+            if (root._clearPending) {
+                root._clearPending = false
+                root._clearApps()
+                return
+            }
+            if (root._appsPending.length > 0) {
+                const next = root._appsPending
+                root._appsPending = ""
+                root._applyApps(next)
+            }
         }
     }
 
@@ -142,9 +189,15 @@ Singleton {
         function onMatugenPaletteChanged() { root.refresh() }
         function onMatugenAutoChanged() { if (ShellSettings.matugenAuto) root.refresh() }
         function onNeutralThemeChanged() { if (!ShellSettings.neutralTheme) root.refresh() }
+        function onThemeSystemAppsChanged() {
+            if (ShellSettings.themeSystemApps) root.refresh()
+            else root._clearApps()
+        }
         function onReadyChanged() {
-            if (ShellSettings.ready)
+            if (ShellSettings.ready) {
                 root.request(ShellSettings.wallpaperCurrent, !ShellSettings.neutralTheme)
+                if (!ShellSettings.themeSystemApps) root._clearApps()
+            }
         }
     }
 
@@ -156,8 +209,10 @@ Singleton {
     // If settings already finished loading before the Connections above were
     // live, the ready signal is gone; kick the first generation here instead.
     Component.onCompleted: {
-        if (ShellSettings.ready)
+        if (ShellSettings.ready) {
             root.request(ShellSettings.wallpaperCurrent, !ShellSettings.neutralTheme)
+            if (!ShellSettings.themeSystemApps) root._clearApps()
+        }
     }
 
     // Referenced from shell.qml so the watcher arms at startup.

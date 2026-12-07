@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "../config"
 
 // Owns all OSD trigger logic + state. Display layers (OsdWindow pill, the
@@ -25,6 +26,21 @@ Singleton {
     readonly property bool barConcealed: OverviewState.active || Notifications.fullscreenActive
     property alias entries: _entries
     readonly property int activeCount: _entries.count
+    // Bumped on every model mutation so the island can size itself from the
+    // entry mix without reaching into the ListModel from its width binding.
+    property int revision: 0
+    readonly property bool hasMedia: {
+        root.revision
+        return _entryIndex("media") >= 0
+    }
+    readonly property bool hasBarEntry: {
+        root.revision
+        for (let i = 0; i < _entries.count; i++) {
+            const e = _entries.get(i)
+            if (!e.closing && _hasBarKind(e.kind)) return true
+        }
+        return false
+    }
     Behavior on fillColor { ColorAnimation { duration: Motion.medium } }
 
     // emitted when a show() lands while already visible — display layers kick a bump
@@ -44,6 +60,7 @@ Singleton {
         const now = Date.now()
         rapid = (now - _lastUpdateAt) < 150
         _lastUpdateAt = now
+        revision++
         _rapidTimer.restart()
     }
 
@@ -172,6 +189,7 @@ Singleton {
         if (e.closing) return
 
         _entries.setProperty(index, "closing", true)
+        root.revision++
 
         _removeAt[e.kind] = Date.now() + _removeDelay
         _removeAt = _removeAt
@@ -274,6 +292,7 @@ Singleton {
                     delete _removeAt[e.kind];   _removeAt = _removeAt
                     delete _closingSig[e.kind]; _closingSig = _closingSig
                     _entries.remove(i)
+                    root.revision++
                 }
                 // _commitClose intentionally outlives removal: the echo can
                 // land after the entry is gone, so the guard must persist
@@ -443,6 +462,40 @@ Singleton {
         }
         function onArtistChanged() {
             if (root._mediaPrimed) _trackDebounce.restart()
+        }
+    }
+
+    // Diagnostics for the floating surface; also handy for exercising the
+    // island without waiting for a real track change.
+    //   qs ipc -p ... call osd status
+    //   qs ipc -p ... call osd testMedia
+    IpcHandler {
+        target: "osd"
+
+        function status(): string {
+            const items = []
+            for (let i = 0; i < _entries.count; i++) {
+                const e = _entries.get(i)
+                items.push({ kind: e.kind, label: e.label, detail: e.detail, closing: e.closing })
+            }
+            return JSON.stringify({
+                showing: root.showing,
+                activeCount: root.activeCount,
+                hasMedia: root.hasMedia,
+                hasBarEntry: root.hasBarEntry,
+                enabled: ShellSettings.osdEnabled,
+                island: ShellSettings.osdIsland,
+                barIntegrated: ShellSettings.osdBarIntegrated,
+                mediaTrack: ShellSettings.osdMediaTrack,
+                compact: ShellSettings.osdMediaCompact,
+                fullscreen: Notifications.fullscreenActive,
+                menu: MenuState.open,
+                entries: items
+            })
+        }
+
+        function testMedia(): void {
+            root.showMedia("Debug Track", "Debug Artist")
         }
     }
 }

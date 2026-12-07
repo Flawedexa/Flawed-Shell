@@ -15,11 +15,16 @@ Item {
 
     readonly property bool _bottom: ShellSettings.barPosition === "bottom"
     readonly property int  _rowH:  30
-    readonly property int  _mediaRowH: 46
+    readonly property int  _mediaRowH: ShellSettings.osdMediaCompact ? 34 : 46
     readonly property int  _padX:  16
     readonly property int  _padY:  10
     readonly property int  _gap:   6
-    readonly property int  _w:     340
+    // Media needs room for a title and artist; plain alerts shrink to the
+    // capsule's comfortable minimum instead of always reserving 340px.
+    readonly property int  _w: OsdBarState.hasMedia
+                             ? (ShellSettings.osdMediaCompact ? 280 : 340)
+                             : OsdBarState.hasBarEntry ? 300
+                             : 260
 
     property real _op:    0
     property real _y:     root._bottom ? 9 : -9
@@ -33,6 +38,10 @@ Item {
     Behavior on implicitHeight {
         enabled: !ShellSettings.reduceMotion
         NumberAnimation { duration: Motion.ms(170); easing.type: Easing.OutCubic }
+    }
+    Behavior on implicitWidth {
+        enabled: !ShellSettings.reduceMotion
+        NumberAnimation { duration: Motion.ms(180); easing.type: Easing.OutCubic }
     }
 
     transform: [
@@ -140,7 +149,9 @@ Item {
 
                     // ── Leading glyph, or a larger cover for media ───────
                     Item {
-                        width:  _row._isMedia ? 38 : 20
+                        width:  _row._isMedia
+                            ? (ShellSettings.osdMediaCompact ? 26 : 38)
+                            : 20
                         height: width
 
                         Rectangle {
@@ -266,9 +277,10 @@ Item {
                     Column {
                         id: _mediaCol
                         visible: _row._isMedia
-                        width: Math.max(0, _line.width - 38 - 10)
+                        width: Math.max(0, _line.width
+                            - (ShellSettings.osdMediaCompact ? 26 : 38) - 10)
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
+                        spacing: ShellSettings.osdMediaCompact ? 0 : 1
 
                         Text {
                             width: parent.width
@@ -284,6 +296,7 @@ Item {
 
                         Text {
                             width: parent.width
+                            visible: !ShellSettings.osdMediaCompact
                             text: _row.detail.length > 0
                                 ? _row.detail
                                 : (Media.playing ? "Now playing" : "Paused")
@@ -298,7 +311,7 @@ Item {
                         Item {
                             width: parent.width
                             height: visible ? 2 : 0
-                            visible: Media.hasPosition
+                            visible: !ShellSettings.osdMediaCompact && Media.hasPosition
 
                             Rectangle {
                                 anchors.fill: parent

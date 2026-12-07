@@ -35,6 +35,7 @@ ShellRoot {
         void NotifWatch.armed
         void Screenshot.armed
         void WallpaperTheme.armed
+        void WallpaperRotate.armed
         void HyprTheme.armed
     }
 

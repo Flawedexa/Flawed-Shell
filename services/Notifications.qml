@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Singleton {
@@ -98,7 +99,7 @@ Singleton {
     property bool _fullscreenActive: false
     readonly property bool _fullscreenWatchWanted: ShellSettings.notifFullscreenSilence
         || (ShellSettings.mediaVisualizerPauseFullscreen && ShellSettings.mediaProgress)
-        || (ShellSettings.osdEnabled && ShellSettings.osdBarIntegrated)
+        || ShellSettings.osdEnabled
         || ShellSettings.barAutoHideFullscreen
     readonly property bool fullscreenActive: _fullscreenActive
     readonly property bool fullscreenSilenced: ShellSettings.notifFullscreenSilence && _fullscreenActive
@@ -117,9 +118,38 @@ Singleton {
         id: _fsRefresh
         interval: 100
         onTriggered: {
-            Hyprland.refreshToplevels()
-            const o = Hyprland.activeToplevel ? Hyprland.activeToplevel.lastIpcObject : null
-            root._fullscreenActive = !!(o && o.fullscreen)
+            // refreshToplevels() is asynchronous, so reading lastIpcObject in
+            // the same tick sees the previous window and leaves this one event
+            // behind. Ask hyprctl directly when it is available.
+            if (SystemTools.ready && SystemTools.hasHyprctl) {
+                if (!_fsProc.running)
+                    _fsProc.exec(["hyprctl", "activewindow", "-j"])
+            } else {
+                Hyprland.refreshToplevels()
+                const o = Hyprland.activeToplevel ? Hyprland.activeToplevel.lastIpcObject : null
+                root._fullscreenActive = !!(o && o.fullscreen)
+            }
+        }
+    }
+    Process {
+        id: _fsProc
+        stdout: StdioCollector { id: _fsOut }
+        onExited: (code) => {
+            if (code !== 0) return
+            try {
+                const o = JSON.parse(_fsOut.text || "{}")
+                root._fullscreenActive = !!(o && o.fullscreen)
+            } catch (e) {
+                // keep the last known state
+            }
+        }
+    }
+    Connections {
+        target: SystemTools
+        function onReadyChanged() {
+            // The startup probe may have run before hyprctl was detected.
+            if (SystemTools.ready && root._fullscreenWatchWanted)
+                _fsRefresh.restart()
         }
     }
     on_FullscreenWatchWantedChanged: {

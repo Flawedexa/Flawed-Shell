@@ -25,6 +25,9 @@ Singleton {
     property string customBase:          "#0a0b10"
     property bool   matugenAuto:         false
     property bool   hyprBorderSync:      true    // tint Hyprland window borders with the generated accent
+    property bool   themeSystemApps:     true    // write Hyprland/foot/GTK/Qt colours from the palette
+    property bool   wallpaperRotate:     false
+    property string wallpaperRotateInterval: "1h" // "30m" | "1h" | "6h" | "24h"
     property string wallpaperDir:        "~/Pictures/Wallpapers"
     property string wallpaperCurrent:    ""
     property bool   networkTrafficStats: false
@@ -64,6 +67,7 @@ Singleton {
     property bool   osdMatchBar:      true   // floating OSD pill adopts the bar's height + corner radius
     property bool   osdIsland:        true   // one morphing capsule instead of a stack of OSD pills
     property bool   osdMediaTrack:    true   // pop the island when the track changes
+    property bool   osdMediaCompact:  false  // art + title only, no artist/progress line
     property bool   reduceMotion:        false
     property real   uiScale:             1.0     // shell font scale, 0.8–1.15
     property int    fontSize:            12
@@ -256,6 +260,9 @@ Singleton {
         { k: "customBase",          t: "re",   re: /^#[0-9a-fA-F]{6}$/ },
         { k: "matugenAuto",         t: "bool" },
         { k: "hyprBorderSync",      t: "bool" },
+        { k: "themeSystemApps",     t: "bool" },
+        { k: "wallpaperRotate",     t: "bool" },
+        { k: "wallpaperRotateInterval", t: "enum", vals: ["30m", "1h", "6h", "24h"] },
         { k: "wallpaperDir",        t: "str" },
         { k: "wallpaperCurrent",    t: "str" },
         { k: "networkTrafficStats", t: "bool" },
@@ -293,6 +300,7 @@ Singleton {
         { k: "osdMatchBar",         t: "bool" },
         { k: "osdIsland",           t: "bool" },
         { k: "osdMediaTrack",       t: "bool" },
+        { k: "osdMediaCompact",     t: "bool" },
         { k: "reduceMotion",        t: "bool" },
         { k: "uiScale",             t: "real", min: 0.8, max: 1.25 },
         { k: "fontSize",            t: "int",  min: 9,  max: 16 },

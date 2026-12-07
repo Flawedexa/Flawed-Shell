@@ -116,5 +116,17 @@ else
 fi
 
 echo
+echo "== theme applier tests =="
+if command -v python3 >/dev/null 2>&1; then
+  if python3 scripts/test_apply_theme.py; then
+    echo "ok"
+  else
+    fail "theme applier tests failed"
+  fi
+else
+  echo "skipped (python3 not installed)"
+fi
+
+echo
 [ "$status" -eq 0 ] && echo "lint passed" || echo "lint failed"
 exit "$status"

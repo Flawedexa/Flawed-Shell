@@ -77,9 +77,10 @@ Singleton {
         _apps.exec(args)
     }
 
-    // Turning "Theme apps" off removes the generated Hyprland scheme cache so
-    // the static scheme/current.lua wins again at the next login (and now, when
-    // no fullscreen window is in the way).
+    // Turning "Theme apps" off removes the generated Hyprland scheme cache and
+    // restores the GTK/foot/Qt files from the applier's backups, so the static
+    // scheme/current.lua wins again at the next login (and now, when no
+    // fullscreen window is in the way).
     function _clearApps(): void {
         if (_apps.running) { root._clearPending = true; return }
         root._appsPending = ""

@@ -234,6 +234,30 @@ else
     _skip "not found"
 fi
 
+# ── desktop theming ──────────────────────────────────────────────────────────────
+_section "desktop theming"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/flawed-shell/theme"
+HYPR_SCHEME="${XDG_CACHE_HOME:-$HOME/.cache}/Flawed-Shell/hypr-scheme.lua"
+
+if [ -d "$STATE_DIR" ] || [ -f "$HYPR_SCHEME" ]; then
+    _info "will remove generated theme files and restore GTK/foot/Qt originals"
+    if _ask "Restore desktop theming?"; then
+        if command -v python3 >/dev/null 2>&1; then
+            if python3 "$SCRIPT_DIR/apply-theme.py" --clear; then
+                _ok "theme files restored"
+            else
+                _warn "theme cleanup reported an error"
+            fi
+        else
+            _warn "python3 not installed; remove $STATE_DIR manually"
+        fi
+    else
+        _skip "kept"
+    fi
+else
+    _skip "not found"
+fi
+
 # ── done ─────────────────────────────────────────────────────────────────────────
 printf "\n${BOLD}==> done${R}\n"
 _warn "the repo directory was not deleted"

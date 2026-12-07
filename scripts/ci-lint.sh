@@ -128,5 +128,25 @@ else
 fi
 
 echo
+echo "== QML logic tests =="
+if bash scripts/test-qml-logic.sh; then
+  echo "ok"
+else
+  fail "QML logic tests failed"
+fi
+
+echo
+echo "== session IPC assertions =="
+if command -v python3 >/dev/null 2>&1; then
+  if python3 scripts/test-session-ipc.py; then
+    echo "ok"
+  else
+    fail "session IPC assertions failed"
+  fi
+else
+  echo "skipped (python3 not installed)"
+fi
+
+echo
 [ "$status" -eq 0 ] && echo "lint passed" || echo "lint failed"
 exit "$status"

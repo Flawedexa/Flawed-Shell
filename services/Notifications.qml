@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Singleton {
@@ -322,6 +323,21 @@ Singleton {
                 const srcWs = HyprActions.notificationSourceWorkspace(n)
                 if (srcWs > 0) root.sourcePulse(srcWs, n.urgency === NotificationUrgency.Critical)
             }
+        }
+    }
+
+    // Diagnostics: `qs ipc -p ... call notif status`
+    IpcHandler {
+        target: "notif"
+
+        function status(): string {
+            return JSON.stringify({
+                dnd: root.dnd,
+                activeCount: root.activeCount,
+                missed: root.missedCount,
+                fullscreenSilenced: root.fullscreenSilenced,
+                silenceInFullscreen: ShellSettings.notifFullscreenSilence
+            })
         }
     }
 }

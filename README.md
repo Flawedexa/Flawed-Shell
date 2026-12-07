@@ -79,6 +79,17 @@ Fullscreen, menu-open and active-player state is owned by `services/SessionState
 
 Idle sits around 0.8% CPU and ~100 MB PSS (RSS reads higher because it counts shared Qt/graphics mappings in full). The cava visualizer is the main optional cost and runs only while media is playing. Measure your own session with `bash scripts/bench.sh 10`.
 
+## Tests
+
+```bash
+bash scripts/ci-lint.sh            # structural lint + logic/theme/live checks
+bash scripts/test-qml-headless.sh  # type-check every QML file
+bash scripts/test-qml-logic.sh     # QtQuickTest for the OSD rules
+python3 scripts/test-session-ipc.py [--toggle]  # live shell assertions
+```
+
+The OSD decision rules live in `services/OsdLogic.js` so they can be unit-tested with mocked fullscreen/menu/media inputs; `test-session-ipc.py` cross-checks the running shell's `osd`/`notif` state against Hyprland and MPRIS, and `--toggle` flips the focused window through fullscreen to prove the live wiring (both scripts skip cleanly when no shell or Qt test runner is available).
+
 ## Troubleshooting
 
 ```bash

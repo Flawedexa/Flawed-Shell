@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../config"
+import "OsdLogic.js" as OsdLogic
 
 // Owns all OSD trigger logic + state. Display layers (OsdWindow pill, the
 // bar OSD widget) read this and run their own entrance/icon animations.
@@ -91,21 +92,16 @@ Singleton {
     readonly property int _commitCloseWindow: Motion.ms(220) + 80
 
     function _sig(kind: string, value: real, muted: bool, label: string, detail: string): string {
-        const base = kind + ":" + Math.round(value * 100) + (muted ? ":m" : "")
-        // Media always carries value 1.0, so fold the track identity in.
-        // Otherwise a genuinely new song during the close window looks like a
-        // duplicate echo of the one that just timed out and gets dropped.
-        return kind === "media" ? base + ":" + label + "\u0001" + detail : base
+        return OsdLogic.entrySig(kind, value, muted, label, detail)
     }
 
     function _hasBarKind(kind: string): bool {
-        return kind !== "battery" && kind !== "temp" && kind !== "notif" && kind !== "media"
+        return OsdLogic.hasBarKind(kind)
     }
 
     function _barColor(kind: string, value: real, muted: bool, base: color): color {
-        return (kind === "volume" && !muted && value > 0.85 && ShellSettings.osdVolumeTint)
-            ? Theme.mix(base, Theme.warning, Math.min(1, (value - 0.85) / 0.15))
-            : base
+        const amount = OsdLogic.volumeTintAmount(kind, value, muted, ShellSettings.osdVolumeTint)
+        return amount > 0 ? Theme.mix(base, Theme.warning, amount) : base
     }
 
     function _entryIndex(kind: string): int {
@@ -233,13 +229,15 @@ Singleton {
     }
 
     function show(kind: string, icon: string, value: real, label: string, muted: bool): void {
-        if (!_armed) return
-        if (!ShellSettings.osdEnabled) return
-        // the menu's quick sliders already show these levels live; a
-        // simultaneous OSD is double feedback
-        if (SessionState.menuOpen) return
-        if (ShellSettings.osdKindFilter === "volume"     && kind !== "volume")     return
-        if (ShellSettings.osdKindFilter === "brightness" && kind !== "brightness") return
+        // The menu's quick sliders already show these levels live, so a
+        // simultaneous OSD is double feedback; the shared gate also handles
+        // the armed/enabled/filter checks.
+        if (OsdLogic.showBlockReason(kind, {
+                armed: _armed,
+                enabled: ShellSettings.osdEnabled,
+                menuOpen: SessionState.menuOpen,
+                kindFilter: ShellSettings.osdKindFilter
+            }) !== "") return
 
         root.fillColor = Theme.accent
         _applyValues(kind, icon, value, label, muted, Theme.accent, "")
@@ -261,11 +259,14 @@ Singleton {
     // Media rows keep title and artist separate so the island can render a
     // two-line block instead of one long "Title · Artist" string.
     function showMedia(title: string, artist: string): void {
-        if (!_armed || !ShellSettings.osdEnabled) return
-        if (SessionState.menuOpen) return
-        if (ShellSettings.osdKindFilter === "volume" || ShellSettings.osdKindFilter === "brightness") return
         // A track change shouldn't interrupt a fullscreen window.
-        if (SessionState.fullscreenActive) return
+        if (OsdLogic.mediaBlockReason({
+                armed: _armed,
+                enabled: ShellSettings.osdEnabled,
+                menuOpen: SessionState.menuOpen,
+                kindFilter: ShellSettings.osdKindFilter,
+                fullscreen: SessionState.fullscreenActive
+            }) !== "") return
         root.fillColor = Theme.accent
         _applyValues("media", "󰝚", 1.0, title, false, Theme.accent, artist)
     }

@@ -30,6 +30,7 @@ Item {
         }
         const first = _sinkRepeater.itemAt(0)
         if (first) first.forceActiveFocus()
+        else if (_streamRepeater.count > 0) _streamRepeater.itemAt(0).forceActiveFocus()
     }
 
     function _focusSinkIndex(index: int): void {
@@ -39,10 +40,11 @@ Item {
         if (item) item.forceActiveFocus()
     }
 
-    // Fold the dropdown away if the extra devices vanish.
+    // Fold the dropdown away if the extra devices and app streams vanish.
     Connections {
         target: Audio
-        function onSinkCountChanged() { if (Audio.sinkCount <= 1) root.open = false }
+        function onSinkCountChanged() { if (Audio.sinkCount <= 1 && Audio.streamCount <= 0) root.open = false }
+        function onStreamCountChanged() { if (Audio.sinkCount <= 1 && Audio.streamCount <= 0) root.open = false }
     }
 
     QuickSlider {
@@ -58,7 +60,7 @@ Item {
         value: Audio.uiVolume
         valueText: Audio.label
         glyphClickable: true
-        expandable: Audio.sinkCount > 1
+        expandable: Audio.sinkCount > 1 || Audio.streamCount > 0
         expanded: root.open
         onGlyphClicked: Audio.toggleMute()
         onExpandToggled: {
@@ -105,6 +107,23 @@ Item {
                 }
             }
 
+            Item {
+                width:  parent.width
+                height: visible ? 22 : 0
+                visible: Audio.sinkCount > 1
+
+                Text {
+                    anchors.left: parent.left; anchors.leftMargin: 38
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "OUTPUT"
+                    color: Theme.withAlpha(Theme.subtext, 0.55)
+                    font.family: Settings.font
+                    font.pixelSize: Math.max(9, Settings.fontSize - 3)
+                    font.letterSpacing: 1.2
+                    renderType: Text.NativeRendering
+                }
+            }
+
             Repeater {
                 id: _sinkRepeater
                 model: root.open ? Audio.sinkModel : []
@@ -148,7 +167,8 @@ Item {
 
                     RowHoverBg {
                         anchors.fill: parent
-                        bottomRadius: _opt.index === Audio.sinkModel.length - 1 ? root.bottomRadius : 0
+                        bottomRadius: _opt.index === Audio.sinkModel.length - 1
+                            && Audio.streamCount === 0 ? root.bottomRadius : 0
                         cardInset:    root.cardInset
                         active:       _optHov.hovered || _opt.activeFocus
                         fillOpacity:  _opt.activeFocus ? 0.13 : 0.08
@@ -181,6 +201,200 @@ Item {
                         font.weight:    _opt.active ? Font.DemiBold : Font.Normal
                         renderType:     Text.NativeRendering
                         Behavior on color { ColorAnimation { duration: Motion.fast } }
+                    }
+                }
+            }
+
+            Item {
+                width:  parent.width
+                height: visible ? 26 : 0
+                visible: Audio.streamCount > 0
+
+                Rectangle {
+                    visible: Audio.sinkCount > 1
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.leftMargin: 38; anchors.rightMargin: 12
+                    anchors.top: parent.top; anchors.topMargin: 2
+                    height: 1
+                    color: Theme.withAlpha(Theme.subtext, 0.10)
+                }
+
+                Text {
+                    anchors.left: parent.left; anchors.leftMargin: 38
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 5
+                    text: "APPS"
+                    color: Theme.withAlpha(Theme.subtext, 0.55)
+                    font.family: Settings.font
+                    font.pixelSize: Math.max(9, Settings.fontSize - 3)
+                    font.letterSpacing: 1.2
+                    renderType: Text.NativeRendering
+                }
+            }
+
+            Repeater {
+                id: _streamRepeater
+                model: root.open ? Audio.streams : []
+                delegate: Item {
+                    id: _stream
+                    required property var modelData
+                    required property int index
+                    readonly property var node: modelData
+                    readonly property var nodeAudio: node && node.audio ? node.audio : null
+                    readonly property real vol: nodeAudio
+                        ? Math.max(0, Math.min(1, nodeAudio.volume)) : 0
+                    readonly property bool isMuted: nodeAudio ? nodeAudio.muted : false
+                    readonly property string appName: Audio.streamAppName(node)
+                    readonly property string detail: Audio.streamDetail(node)
+                    readonly property string iconPath: Audio.streamIcon(node)
+                    readonly property int pct: Math.round(vol * 100)
+                    // Narrow menus get a shorter slider so the app name keeps
+                    // enough room to be readable.
+                    readonly property real _sliderW: Math.max(52, Math.min(76, _optCol.width * 0.23))
+
+                    width:  _optCol.width
+                    height: 46
+                    activeFocusOnTab: root.open
+
+                    Accessible.role: Accessible.Slider
+                    Accessible.name: "App volume: " + appName
+                    Accessible.description: isMuted ? "Muted" : pct + "%"
+
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Escape) {
+                            root.open = false
+                            _slider.forceActiveFocus()
+                            event.accepted = true
+                        } else if (event.key === Qt.Key_Space) {
+                            Audio.toggleStreamMute(_stream.node)
+                            event.accepted = true
+                        } else {
+                            _streamSlider.handleKey(event)
+                        }
+                    }
+
+                    HoverHandler { id: _streamHov; cursorShape: Qt.PointingHandCursor }
+
+                    RowHoverBg {
+                        anchors.fill: parent
+                        bottomRadius: _stream.index === Audio.streams.length - 1
+                            ? root.bottomRadius : 0
+                        cardInset:    root.cardInset
+                        active:       _streamHov.hovered || _stream.activeFocus
+                        fillOpacity:  _stream.activeFocus ? 0.13 : 0.08
+                    }
+
+                    Item {
+                        id: _streamIconBox
+                        anchors.left: parent.left; anchors.leftMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+
+                        Image {
+                            id: _streamIconImg
+                            anchors.fill: parent
+                            source: _stream.iconPath
+                            sourceSize.width: 36; sourceSize.height: 36
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            asynchronous: true
+                            visible: status === Image.Ready
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: _streamIconImg.status !== Image.Ready
+                            text: "󰝚"
+                            color: Theme.withAlpha(Theme.subtext, 0.75)
+                            font.family: Settings.font
+                            font.pixelSize: Settings.fontSize + 1
+                            renderType: Text.NativeRendering
+                        }
+                    }
+
+                    Column {
+                        id: _streamLabels
+                        anchors.left: _streamIconBox.right; anchors.leftMargin: 8
+                        anchors.right: _streamSlider.left; anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 1
+
+                        Text {
+                            width: parent.width
+                            text: _stream.appName
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: _stream.isMuted
+                                ? Theme.withAlpha(Theme.subtext, 0.75)
+                                : Theme.withAlpha(Theme.text, 0.92)
+                            font.family: Settings.font
+                            font.pixelSize: Settings.fontSize
+                            font.weight: Font.Medium
+                            renderType: Text.NativeRendering
+                        }
+
+                        Text {
+                            width: parent.width
+                            visible: _stream.detail.length > 0
+                            text: _stream.detail
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: Theme.withAlpha(Theme.subtext, 0.58)
+                            font.family: Settings.font
+                            font.pixelSize: Math.max(9, Settings.fontSize - 3)
+                            renderType: Text.NativeRendering
+                        }
+                    }
+
+                    SliderTrack {
+                        id: _streamSlider
+                        anchors.right: _streamPct.left; anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        width:  _stream._sliderW
+                        height: 16
+                        min: 0; max: 1; step: 0.05
+                        interactive: root.open
+                        focused: _stream.activeFocus
+                        value: _stream.vol
+                        onChanged: value => Audio.setStreamVolume(_stream.node, value)
+                    }
+
+                    Text {
+                        id: _streamPct
+                        anchors.right: _streamMute.left; anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 30
+                        horizontalAlignment: Text.AlignRight
+                        text: _stream.pct + "%"
+                        color: Theme.withAlpha(Theme.text, _stream.isMuted ? 0.40 : 0.60)
+                        font.family: Settings.font
+                        font.pixelSize: Math.max(9, Settings.fontSize - 3)
+                        renderType: Text.NativeRendering
+                    }
+
+                    Item {
+                        id: _streamMute
+                        anchors.right: parent.right; anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        opacity: _stream.nodeAudio ? 1 : 0.3
+
+                        Accessible.role: Accessible.Button
+                        Accessible.name: (_stream.isMuted ? "Unmute " : "Mute ") + _stream.appName
+
+                        HoverHandler { id: _streamMuteHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: Audio.toggleStreamMute(_stream.node) }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: _stream.isMuted ? "󰖁" : "󰕾"
+                            color: _stream.isMuted
+                                ? Theme.withAlpha(Theme.accent, 0.9)
+                                : Theme.withAlpha(Theme.subtext, _streamMuteHov.hovered ? 0.95 : 0.72)
+                            font.family: Settings.font
+                            font.pixelSize: Settings.fontSize + 1
+                            renderType: Text.NativeRendering
+                            Behavior on color { ColorAnimation { duration: Motion.fast } }
+                        }
                     }
                 }
             }

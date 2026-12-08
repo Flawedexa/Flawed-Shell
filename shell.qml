@@ -37,6 +37,7 @@ ShellRoot {
         void WallpaperTheme.armed
         void WallpaperRotate.armed
         void HyprTheme.armed
+        void Lyrics.armed
     }
 
     Lock {}

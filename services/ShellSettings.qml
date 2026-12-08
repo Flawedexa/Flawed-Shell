@@ -78,6 +78,7 @@ Singleton {
     property string notifPosition:       "top-right"  // "top-right" | "top-left" | "top-center"
     property int    notifMaxVisible:     5            // 0 = unlimited
     property string mediaWidgetFormat:   "title"  // "title" | "artist-title"
+    property bool   mediaLyrics:         true     // synced lyrics in the media popup
     property int    tempHotThreshold:    90
     property int    batteryLowThreshold: 20
     property int    notifDefaultTimeout: 5000
@@ -311,6 +312,7 @@ Singleton {
         { k: "notifPosition",       t: "enum", vals: ["top-right", "top-left", "top-center"] },
         { k: "notifMaxVisible",     t: "int",  min: 0, max: 20 },
         { k: "mediaWidgetFormat",   t: "enum", vals: ["title", "artist-title"] },
+        { k: "mediaLyrics",         t: "bool" },
         { k: "tempHotThreshold",    t: "int",  min: 50,   max: 105 },
         { k: "batteryLowThreshold", t: "int",  min: 5,    max: 50 },
         { k: "notifDefaultTimeout", t: "int",  min: 1000, max: 30000 },

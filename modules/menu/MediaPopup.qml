@@ -38,6 +38,11 @@ PanelWindow {
         function onOpenChanged() { if (MenuState.open && MediaState.open) MediaState.close() }
     }
 
+    Connections {
+        target: MediaState
+        function onOpenChanged() { if (MediaState.open) Lyrics.ensure() }
+    }
+
     Item { id: _fillArea; anchors.fill: parent }
     mask: Region { item: MediaState.open ? _fillArea : null }
 
@@ -86,7 +91,14 @@ PanelWindow {
             Item {
                 id: _inner
                 width: parent.width
-                height: _row.implicitHeight + card._pad * 2
+                height: _row.implicitHeight
+                    + (_lyrics.visible ? _lyrics.height + 8 : 0)
+                    + card._pad * 2
+
+                Behavior on height {
+                    enabled: !ShellSettings.reduceMotion
+                    NumberAnimation { duration: Motion.medium; easing.type: Easing.OutCubic }
+                }
 
                 Row {
                     id: _row
@@ -94,7 +106,8 @@ PanelWindow {
                     anchors.leftMargin: card._pad
                     anchors.right: parent.right
                     anchors.rightMargin: card._pad
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: card._pad
                     spacing: 12
 
                     // ── Album art (square thumbnail) ──
@@ -342,6 +355,17 @@ PanelWindow {
                             }
                         }
                     }
+                }
+
+                LyricsPanel {
+                    id: _lyrics
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: _row.bottom
+                    anchors.leftMargin: card._pad
+                    anchors.rightMargin: card._pad
+                    anchors.topMargin: 8
+                    visible: ShellSettings.mediaLyrics && Lyrics.available
                 }
             }
         }

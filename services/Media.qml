@@ -59,6 +59,7 @@ Singleton {
     property real  positionNow: 0
     readonly property real positionRatio: length > 0 ? Math.max(0, Math.min(1, positionNow / length)) : 0
     readonly property bool positionVisible: (MenuState.open && MenuState.activeTab === 0)
+        || MediaState.open
         || (ShellSettings.barShowMedia && root.shown && ShellSettings.mediaWidgetHelper)
 
     function _reanchor(): void {
@@ -107,6 +108,7 @@ Singleton {
     onPlayerChanged: { _reanchor(); SessionState.activePlayer = player }
     readonly property string artist: player ? player.trackArtist : ""
     readonly property string title: player ? player.trackTitle : ""
+    readonly property string album: player ? player.trackAlbum : ""
     readonly property string identity: player ? player.identity : ""
     readonly property string desktopEntry: player ? player.desktopEntry : ""
 

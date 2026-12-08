@@ -21,6 +21,7 @@ singleton ClipboardState 1.0 ClipboardState.qml
 singleton DateTime      1.0 DateTime.qml
 singleton Idle          1.0 Idle.qml
 singleton Media         1.0 Media.qml
+singleton Lyrics        1.0 Lyrics.qml
 singleton MenuState     1.0 MenuState.qml
 singleton Monitors      1.0 Monitors.qml
 singleton SessionState  1.0 SessionState.qml

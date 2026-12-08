@@ -35,6 +35,12 @@ Column {
             checked: ShellSettings.mediaWidgetArt
             onToggled: ShellSettings.mediaWidgetArt = !ShellSettings.mediaWidgetArt
         }
+        ToggleRow {
+            glyph: "󰎆"; label: "Synced lyrics"
+            description: "Fetch lyrics from LRCLIB and follow the current line in the media popup"
+            checked: ShellSettings.mediaLyrics
+            onToggled: ShellSettings.mediaLyrics = !ShellSettings.mediaLyrics
+        }
     }
 
     SectionLabel { label: "VISUALIZER" }

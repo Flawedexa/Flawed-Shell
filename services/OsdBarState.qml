@@ -84,6 +84,9 @@ Singleton {
     property var _expiresAt: ({})
     property var _removeAt: ({})
     property var _closingSig: ({})
+    // Number of pointers/interactions holding the island open. While held,
+    // live rows stop expiring so the media transport controls stay usable.
+    property int _holds: 0
     // Kind-keyed deadline: once a kind closes, ignore re-shows of that same kind
     // until this passes, so a PipeWire echo (remapped %, different sig) can't
     // bounce the OSD back open. A real later user change clears past it.
@@ -271,6 +274,26 @@ Singleton {
         _applyValues("media", "󰝚", 1.0, title, false, Theme.accent, artist)
     }
 
+    // Hovering the island (or otherwise interacting with it) pauses the
+    // timeout so the media controls don't disappear under the pointer.
+    function hold(): void {
+        _holds++
+        _entrySweep.stop()
+    }
+    function release(): void {
+        if (_holds === 0) return
+        _holds = Math.max(0, _holds - 1)
+        if (_holds > 0) return
+        const now = Date.now()
+        for (let i = 0; i < _entries.count; i++) {
+            const e = _entries.get(i)
+            if (e.closing) continue
+            _expiresAt[e.kind] = now + Math.max(500, ShellSettings.osdTimeout)
+        }
+        _expiresAt = _expiresAt
+        _scheduleSweep()
+    }
+
     function _nextDeadline(): real {
         let next = 0
         for (let i = 0; i < _entries.count; i++) {
@@ -282,6 +305,10 @@ Singleton {
     }
 
     function _scheduleSweep(): void {
+        if (_holds > 0) {
+            _entrySweep.stop()
+            return
+        }
         const next = _nextDeadline()
         if (next <= 0) {
             _entrySweep.stop()
@@ -292,6 +319,7 @@ Singleton {
     }
 
     function _sweepEntries(): void {
+        if (_holds > 0) return
         const now = Date.now()
         for (let i = _entries.count - 1; i >= 0; i--) {
             const e = _entries.get(i)

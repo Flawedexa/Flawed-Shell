@@ -19,10 +19,12 @@ Item {
     readonly property int  _padX:  16
     readonly property int  _padY:  10
     readonly property int  _gap:   6
+    readonly property int  _mediaCtrlW: 88
     // Media needs room for a title and artist; plain alerts shrink to the
-    // capsule's comfortable minimum instead of always reserving 340px.
+    // capsule's comfortable minimum instead of always reserving 340px. The
+    // media width also leaves room for the transport controls on the right.
     readonly property int  _w: OsdBarState.hasMedia
-                             ? (ShellSettings.osdMediaCompact ? 280 : 340)
+                             ? (ShellSettings.osdMediaCompact ? 320 : 380)
                              : OsdBarState.hasBarEntry ? 300
                              : 260
 
@@ -57,6 +59,35 @@ Item {
             yScale: root._scale
         }
     ]
+
+    // Keep the island on screen while the pointer is over it, so the media
+    // transport controls don't expire mid-click. Release as soon as it hides
+    // or the pointer leaves.
+    HoverHandler {
+        id: _holdHover
+        property bool _holding: false
+
+        onHoveredChanged: {
+            if (hovered && !_holding) {
+                _holding = true
+                OsdBarState.hold()
+            } else if (!hovered && _holding) {
+                _holding = false
+                OsdBarState.release()
+            }
+        }
+    }
+
+    onVisibleChanged: {
+        if (!visible && _holdHover._holding) {
+            _holdHover._holding = false
+            OsdBarState.release()
+        }
+    }
+
+    Component.onDestruction: {
+        if (_holdHover._holding) OsdBarState.release()
+    }
 
     states: [
         State { name: "hidden";  PropertyChanges { target: root; _op: 0;   _y: root._bottom ? 9 : -9; _scale: 0.94 } },
@@ -286,7 +317,8 @@ Item {
                         id: _mediaCol
                         visible: _row._isMedia
                         width: Math.max(0, _line.width
-                            - (ShellSettings.osdMediaCompact ? 26 : 38) - 10)
+                            - (ShellSettings.osdMediaCompact ? 26 : 38) - 10
+                            - 10 - root._mediaCtrlW)
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: ShellSettings.osdMediaCompact ? 0 : 1
 
@@ -339,6 +371,94 @@ Item {
                                     enabled: !ShellSettings.reduceMotion
                                     NumberAnimation { duration: Motion.ms(450); easing.type: Easing.Linear }
                                 }
+                            }
+                        }
+                    }
+
+                    // ── Transport controls ─────────────────────────────
+                    // Hovering the island pauses its timeout, so these stay
+                    // reachable; tapping a control acts on the active player.
+                    Row {
+                        id: _mediaCtl
+                        visible: _row._isMedia
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        readonly property int _btn: 28
+
+                        Item {
+                            width: _mediaCtl._btn; height: _mediaCtl._btn
+                            opacity: Media.player && Media.player.canGoPrevious ? 1.0 : 0.28
+                            HoverHandler {
+                                enabled: Media.player && Media.player.canGoPrevious
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                            TapHandler {
+                                enabled: Media.player && Media.player.canGoPrevious
+                                onTapped: Media.previous()
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰒮"
+                                color: Theme.withAlpha(Theme.text, 0.9)
+                                font.family: Settings.font
+                                font.pixelSize: Settings.fontSize + 2
+                                renderType: Text.NativeRendering
+                            }
+                        }
+
+                        Item {
+                            id: _osdPlay
+                            width: _mediaCtl._btn; height: _mediaCtl._btn
+                            opacity: Media.player && Media.player.canTogglePlaying ? 1.0 : 0.28
+                            HoverHandler {
+                                id: _osdPlayH
+                                enabled: Media.player && Media.player.canTogglePlaying
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                            TapHandler {
+                                id: _osdPlayT
+                                enabled: Media.player && Media.player.canTogglePlaying
+                                onTapped: Media.togglePlay()
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                antialiasing: true
+                                color: Theme.withAlpha(Theme.accent,
+                                    _osdPlayT.pressed ? 0.30 : (_osdPlayH.hovered ? 0.22 : 0.14))
+                                Behavior on color { ColorAnimation { duration: Motion.fast } }
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: Media.playing ? "󰏤" : "󰐊"
+                                color: Theme.accent
+                                font.family: Settings.font
+                                font.pixelSize: Settings.fontSize + 3
+                                renderType: Text.NativeRendering
+                            }
+                        }
+
+                        Item {
+                            width: _mediaCtl._btn; height: _mediaCtl._btn
+                            opacity: Media.player && Media.player.canGoNext ? 1.0 : 0.28
+                            HoverHandler {
+                                enabled: Media.player && Media.player.canGoNext
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                            TapHandler {
+                                enabled: Media.player && Media.player.canGoNext
+                                onTapped: Media.next()
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: "󰒭"
+                                color: Theme.withAlpha(Theme.text, 0.9)
+                                font.family: Settings.font
+                                font.pixelSize: Settings.fontSize + 2
+                                renderType: Text.NativeRendering
                             }
                         }
                     }

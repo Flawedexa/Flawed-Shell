@@ -43,7 +43,12 @@ PanelWindow {
 
     margins.top:    osd._bottom ? 0 : osd._edgeMargin
     margins.bottom: osd._bottom ? osd._edgeMargin : 0
-    mask: Region {}
+    // The surface is click-through except for the media island, which needs
+    // pointer input for its transport controls. Leave the region empty while
+    // the island is hidden or showing only alerts.
+    mask: Region {
+        item: osd._island && OsdBarState.hasMedia && OsdBarState.showing ? island : null
+    }
 
     visible: osd._active && OsdBarState.activeCount > 0
 
@@ -319,6 +324,7 @@ PanelWindow {
     }
 
     OsdIsland {
+        id: island
         active: osd._island
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top:    osd._bottom ? undefined : parent.top

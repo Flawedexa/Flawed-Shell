@@ -111,12 +111,14 @@ PanelWindow {
                     spacing: 12
 
                     // ── Album art (square thumbnail) ──
-                    Rectangle {
+                    // ClippingRectangle, not Rectangle+clip: Qt's clip is
+                    // rectangular and would square off the image inside the
+                    // rounded corners.
+                    ClippingRectangle {
                         id: _artBlock
                         width: 84; height: 84
                         radius: 10
                         antialiasing: true
-                        clip: true
                         color: Theme.menuCard
 
                         Image {
